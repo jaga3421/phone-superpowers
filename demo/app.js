@@ -29,26 +29,9 @@ function addLog(list, text, href) {
 }
 const isUrl = s => /^https?:\/\/\S+$/i.test(s);
 
-// Vibration on Android. On iPhone there is no Vibration API, but toggling an
-// <input type="checkbox" switch> (Safari 18+) plays a real haptic tick.
 const hasVibrate = typeof navigator.vibrate === 'function';
-let iosHapticLabel;
-function iosTap() {
-  if (!iosHapticLabel) {
-    iosHapticLabel = document.createElement('label');
-    iosHapticLabel.setAttribute('aria-hidden', 'true');
-    iosHapticLabel.style.display = 'none';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.setAttribute('switch', '');
-    iosHapticLabel.append(input);
-    document.body.append(iosHapticLabel);
-  }
-  iosHapticLabel.click();
-}
 function buzz(pattern) {
-  if (hasVibrate) navigator.vibrate(pattern);
-  else iosTap();
+  navigator.vibrate?.(pattern);
 }
 
 // iOS asks for motion permission, and only from inside a tap.
@@ -101,20 +84,18 @@ const demo = d => demos.push(d);
 // =====================================================================
 
 demo({
-  id: 'light-show', group: 'Crowd games', emoji: '🔦',
+  id: 'light-show', group: 'Crowd games',
   title: 'Audience light show', api: 'Camera torch · Screen · Vibration',
-  android: '✅', ios: '⚠️ screen only',
-  supported: () => !!navigator.mediaDevices?.getUserMedia,
   desc: 'Every phone in the room becomes a stage light. Switch off the hall lights, count to three, and everyone taps the same pattern.',
   html: `
     <div class="grid2">
-      <button data-pat="strobe">⚡ Strobe</button>
-      <button data-pat="rainbow">🌈 Rainbow</button>
-      <button data-pat="sos">🆘 SOS</button>
-      <button data-pat="kuthu">🥁 Kuthu beat</button>
+      <button data-pat="strobe"> Strobe</button>
+      <button data-pat="rainbow"> Rainbow</button>
+      <button data-pat="sos"> SOS</button>
+      <button data-pat="kuthu"> Kuthu beat</button>
     </div>
-    <label class="check"><input type="checkbox" class="use-torch" checked> Use the flashlight too</label>
-    <p class="hint">Tap anywhere on the flashing screen to stop.</p>`,
+    <label class="check"><input type="checkbox" class="use-torch"> Use the flashlight too</label>
+    <p class="hint">Tap the screen to stop.</p>`,
   init(card) {
     const stage = $('#stage');
     let run = 0;
@@ -122,7 +103,6 @@ demo({
 
     const patterns = {
       strobe: () => [['#fff', true, 60], ['#000', false, 90]],
-      rainbow: () => Array.from({ length: 12 }, (_, i) => [`hsl(${i * 30} 100% 50%)`, i % 2 === 0, 140]),
       sos: () => {
         const steps = [];
         for (const c of '...---...') {
@@ -143,6 +123,8 @@ demo({
       run++;
       stage.hidden = true;
       stage.onclick = null;
+      stage.classList.remove('rainbow-cycle');
+      stage.style.removeProperty('background');
       if (hasVibrate) navigator.vibrate(0);
       const t = torch;
       torch = null;
@@ -161,9 +143,15 @@ demo({
     }
 
     async function play(name) {
-      await stop();
+      const stopped = stop();
       const id = run;
+      await stopped;
+      if (id !== run) return;
       status(card, '');
+      stage.textContent = 'Tap to stop';
+      stage.hidden = false;
+      stage.onclick = stop;
+      stage.classList.toggle('rainbow-cycle', name === 'rainbow');
       if ($('.use-torch', card).checked) {
         try {
           const t = await getTorch();
@@ -174,13 +162,16 @@ demo({
             status(card, 'This browser can’t control the flashlight, so the screen does the show.', 'warn');
           }
         } catch (e) {
+          if (id !== run) return;
           status(card, 'No camera access, so no flashlight. Screen only.', 'warn');
         }
       }
       if (id !== run) return;
-      stage.textContent = 'Tap to stop';
-      stage.hidden = false;
-      stage.onclick = stop;
+      if (name === 'rainbow') {
+        // Rainbow uses a continuous screen cycle and an optional steady flashlight.
+        await torch?.track.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
+        return;
+      }
       while (id === run) {
         for (const [color, on, ms] of patterns[name]()) {
           if (id !== run) break;
@@ -198,28 +189,22 @@ demo({
 });
 
 demo({
-  id: 'wand', group: 'Crowd games', emoji: '🪄',
+  id: 'wand', group: 'Crowd games',
   title: 'Magic wand duel', api: 'DeviceMotion rotationRate · Vibration · Web Audio',
-  android: '✅', ios: '✅',
-  supported: () => 'DeviceMotionEvent' in window,
   desc: 'Swish your phone like a wand to cast a spell. The gyroscope measures how fast you flick it.',
   html: `
-    <div class="spell-area"><div><div class="spell-emoji">🪄</div><div class="spell-name">Swish to cast</div></div></div>
+    <div class="spell-area"><div><div class="spell-glyph" aria-hidden="true"><i data-lucide="sparkles"></i></div><div class="spell-name">Swish to cast</div></div></div>
     <div class="meter"><i></i></div>
     <p class="big-number">Spells cast: <span class="count">0</span></p>
     <div class="row"><button class="primary start">Pick up the wand</button><button class="stop">Stop</button></div>`,
   init(card) {
-    const spells = [
-      ['🔥', 'Agni!'], ['⚡', 'Minnal!'], ['🌪️', 'Puyal!'], ['🌊', 'Marina wave!'],
-      ['🐍', 'Paambu!'], ['❄️', 'Ooty frost!'], ['✨', 'Vanakkam-ius!'], ['☕', 'Filter Kaapi Patronum!'],
-    ];
+    const spells = ['Agni!', 'Minnal!', 'Puyal!', 'Marina wave!', 'Paambu!', 'Ooty frost!', 'Vanakkam-ius!', 'Filter Kaapi Patronum!'];
     const area = $('.spell-area', card);
     const meter = $('.meter i', card);
     let off = null, count = 0, last = 0;
 
     function cast() {
-      const [emoji, name] = spells[Math.floor(Math.random() * spells.length)];
-      $('.spell-emoji', card).textContent = emoji;
+      const name = spells[Math.floor(Math.random() * spells.length)];
       $('.spell-name', card).textContent = name;
       area.classList.remove('cast');
       void area.offsetWidth; // restart the animation
@@ -255,18 +240,16 @@ demo({
 });
 
 demo({
-  id: 'balloon', group: 'Crowd games', emoji: '🎈',
+  id: 'balloon', group: 'Crowd games',
   title: 'Blow to pop the balloon', api: 'getUserMedia audio · Web Audio AnalyserNode',
-  android: '✅', ios: '✅',
-  supported: () => !!navigator.mediaDevices?.getUserMedia,
   desc: 'Blow into the microphone to pump up the balloon. Keep going until it pops. Great for a 30-second audience race.',
   html: `
-    <div class="balloon-wrap"><div class="balloon">🎈</div></div>
+    <div class="balloon-wrap"><div class="balloon-shape" aria-hidden="true"></div></div>
     <div class="meter"><i></i></div>
     <p class="big-number">Pops: <span class="count">0</span></p>
     <div class="row"><button class="primary start">Start mic</button><button class="stop">Stop</button></div>`,
   init(card) {
-    const balloon = $('.balloon', card);
+    const balloon = $('.balloon-shape', card);
     const meter = $('.meter i', card);
     let stream, source, raf, size = 1, pops = 0, popping = false;
 
@@ -303,10 +286,10 @@ demo({
             balloon.style.transform = `scale(${size})`;
             if (size > 3.4) {
               popping = true;
-              balloon.textContent = '💥';
+              balloon.classList.add('popped');
               $('.count', card).textContent = ++pops;
               buzz(250);
-              setTimeout(() => { size = 1; balloon.textContent = '🎈'; balloon.style.transform = ''; popping = false; }, 900);
+              setTimeout(() => { size = 1; balloon.classList.remove('popped'); balloon.style.transform = ''; popping = false; }, 900);
             }
           }
           raf = requestAnimationFrame(tick);
@@ -320,10 +303,8 @@ demo({
 });
 
 demo({
-  id: 'tilt', group: 'Crowd games', emoji: '🎯',
+  id: 'tilt', group: 'Crowd games',
   title: 'Tilt the ball into the hole', api: 'DeviceOrientation beta / gamma',
-  android: '✅', ios: '✅',
-  supported: () => 'DeviceOrientationEvent' in window,
   desc: 'Hold the phone flat and tilt it to roll the ball into the hole. Same API as a spirit level app.',
   html: `
     <div class="tilt-box"><div class="goal"></div><div class="ball"></div></div>
@@ -383,13 +364,11 @@ demo({
 });
 
 demo({
-  id: 'shake', group: 'Crowd games', emoji: '🥊',
+  id: 'shake', group: 'Crowd games',
   title: 'Shake battle: Idli vs Dosa', api: 'DeviceMotion acceleration',
-  android: '✅', ios: '✅',
-  supported: () => 'DeviceMotionEvent' in window,
   desc: 'Pick a side and shake your phone as hard as you can. Each shake is a point for your team.',
   html: `
-    <div class="teams"><button data-team="idli" aria-pressed="true">⚪ Team Idli</button><button data-team="dosa" aria-pressed="false">🟤 Team Dosa</button></div>
+    <div class="teams"><button data-team="idli" aria-pressed="true"> Team Idli</button><button data-team="dosa" aria-pressed="false"> Team Dosa</button></div>
     <div class="versus"><div>Idli<b class="s-idli">0</b></div><div>Dosa<b class="s-dosa">0</b></div></div>
     <div class="meter"><i></i></div>
     <div class="row"><button class="primary start">Start shaking</button><button class="stop">Stop</button></div>`,
@@ -437,10 +416,8 @@ demo({
 });
 
 demo({
-  id: 'compass', group: 'Crowd games', emoji: '🧭',
+  id: 'compass', group: 'Crowd games',
   title: 'Point to Marina Beach', api: 'Geolocation · deviceorientationabsolute · webkitCompassHeading',
-  android: '✅', ios: '✅',
-  supported: () => 'geolocation' in navigator && 'DeviceOrientationEvent' in window,
   desc: 'The arrow points to Marina Beach from wherever you are. Turn around until the ring glows green.',
   html: `
     <div class="compass">
@@ -496,7 +473,7 @@ demo({
         await askMotion();
         stop();
         status(card, 'Finding you…');
-        // Android gives true north on this event; iOS adds webkitCompassHeading to the normal one.
+        // Browsers expose compass heading through different event fields.
         offs.push(listen(window, 'deviceorientationabsolute', e => { if (e.alpha != null) setHeading(360 - e.alpha); }));
         offs.push(listen(window, 'deviceorientation', e => { if (e.webkitCompassHeading != null) setHeading(e.webkitCompassHeading); }));
         geoId = navigator.geolocation.watchPosition(pos => {
@@ -522,20 +499,17 @@ demo({
 // =====================================================================
 
 demo({
-  id: 'vibrate', group: 'API tour', emoji: '📳',
-  title: 'Vibration & haptics', api: 'navigator.vibrate · <input switch> haptic trick',
-  android: '✅', ios: '⚠️ switch trick',
-  supported: () => true,
-  desc: 'Android has full vibration patterns. iPhone Safari has no Vibration API, but toggling the new switch input plays a real haptic tick.',
+  id: 'vibrate', group: 'API tour',
+  title: 'Vibration & haptics', api: 'navigator.vibrate',
+  desc: 'Use a short vibration as feedback when the browser exposes it; keep visual and audible feedback clear too.',
   html: `
     <div class="grid2">
-      <button data-p="tap">👆 Tap</button>
-      <button data-p="heart">💓 Heartbeat</button>
-      <button data-p="sos">🆘 SOS</button>
-      <button data-p="entry">😎 Thalaivar entry</button>
+      <button data-p="tap"> Tap</button>
+      <button data-p="heart"> Heartbeat</button>
+      <button data-p="sos"> SOS</button>
+      <button data-p="entry"> Thalaivar entry</button>
     </div>
-    <div class="hold-pad">Press and hold to rumble</div>
-    <label class="ios-switch"><input type="checkbox" switch> Toggle this on an iPhone to feel it</label>`,
+    <div class="hold-pad">Press and hold to vibrate where supported</div>`,
   init(card) {
     const patterns = {
       tap: 15,
@@ -543,18 +517,18 @@ demo({
       sos: [100, 100, 100, 100, 100, 300, 300, 100, 300, 100, 300, 300, 100, 100, 100, 100, 100],
       entry: [40, 60, 40, 60, 40, 60, 40, 300, 600, 200, 1200],
     };
-    if (!hasVibrate) status(card, 'No Vibration API here (iPhone?). Buttons fall back to one haptic tick.', 'warn');
+    if (!hasVibrate) status(card, 'This browser has no Vibration API. The pattern buttons still demonstrate the interaction.', 'warn');
     card.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => buzz(patterns[b.dataset.p])));
 
     const pad = $('.hold-pad', card);
     const start = e => {
       e.preventDefault();
       pad.classList.add('active');
-      if (hasVibrate) navigator.vibrate(10000); else iosTap();
+      navigator.vibrate?.(10000);
     };
     const end = () => {
       pad.classList.remove('active');
-      if (hasVibrate) navigator.vibrate(0);
+      navigator.vibrate?.(0);
     };
     pad.addEventListener('pointerdown', start);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => pad.addEventListener(t, end));
@@ -563,10 +537,8 @@ demo({
 });
 
 demo({
-  id: 'nfc', group: 'API tour', emoji: '🏷️',
+  id: 'nfc', group: 'API tour',
   title: 'Read & write NFC tags', api: 'Web NFC (NDEFReader)',
-  android: '✅', ios: '❌',
-  supported: () => 'NDEFReader' in window,
   desc: 'Tap a ₹10 NFC sticker, a metro card or a hotel key to read it. Write this page’s link onto a sticker and anyone can tap to open it.',
   html: `
     <div class="row"><button class="primary scan">Scan a tag</button></div>
@@ -574,10 +546,10 @@ demo({
     <div class="row"><button class="write">Write to a tag</button><button class="stop">Stop</button></div>
     <ul class="log"></ul>`,
   init(card) {
-    if (!('NDEFReader' in window)) { status(card, 'Web NFC is only in Chrome on Android.', 'err'); return; }
+    if (!('NDEFReader' in window)) { status(card, 'This browser does not expose Web NFC here. Try a link or QR code instead.', 'warn'); return; }
     const log = $('.log', card);
     const text = $('.nfc-text', card);
-    text.value = location.href;
+    text.value = publicDemoUrl('nfc');
     let ctrl = null;
 
     const decode = rec => {
@@ -626,17 +598,15 @@ demo({
 });
 
 demo({
-  id: 'barcode', group: 'API tour', emoji: '📷',
+  id: 'barcode', group: 'API tour',
   title: 'Native QR & barcode scanner', api: 'BarcodeDetector (Shape Detection API)',
-  android: '✅', ios: '❌',
-  supported: () => 'BarcodeDetector' in window,
   desc: 'The phone’s own scanner, no JS library. Point it at any QR code, UPI code or the barcode on a biscuit packet.',
   html: `
     <video class="cam" playsinline muted></video>
     <div class="row"><button class="primary start">Start camera</button><button class="stop">Stop</button></div>
     <ul class="log"></ul>`,
   init(card) {
-    if (!('BarcodeDetector' in window)) { status(card, 'BarcodeDetector is in Chrome on Android (and macOS), not Safari.', 'err'); return; }
+    if (!('BarcodeDetector' in window)) { status(card, 'This browser does not expose BarcodeDetector here. A JavaScript scanner library is another option.', 'warn'); return; }
     const video = $('video', card), log = $('.log', card);
     let stream, timer, busy = false;
     const seen = new Set();
@@ -677,14 +647,12 @@ demo({
 });
 
 demo({
-  id: 'contacts', group: 'API tour', emoji: '📇',
+  id: 'contacts', group: 'API tour',
   title: 'Contact picker', api: 'navigator.contacts.select()',
-  android: '✅', ios: '❌',
-  supported: () => 'contacts' in navigator && 'ContactsManager' in window,
   desc: 'Opens the phone’s own contact picker. The page only gets the contacts you tick, nothing else. Nothing here leaves your phone.',
   html: `<div class="row"><button class="primary pick">Pick contacts</button></div><ul class="log"></ul>`,
   init(card) {
-    if (!('contacts' in navigator)) { status(card, 'Contact Picker is only in Chrome on Android.', 'err'); return; }
+    if (!('contacts' in navigator)) { status(card, 'This browser does not expose the Contact Picker. Offer manual entry as a fallback.', 'warn'); return; }
     const log = $('.log', card);
     $('.pick', card).addEventListener('click', async () => {
       try {
@@ -702,11 +670,9 @@ demo({
 });
 
 demo({
-  id: 'otp', group: 'API tour', emoji: '🔐',
+  id: 'otp', group: 'API tour',
   title: 'Auto-read SMS OTP', api: 'WebOTP (OTPCredential)',
-  android: '✅', ios: '⚠️ keyboard autofill',
-  supported: () => 'OTPCredential' in window,
-  desc: 'The page reads the OTP straight from an SMS, with one tap to allow. Send yourself the SMS below from another phone.',
+  desc: 'Where the browser supports WebOTP, it can suggest a matching SMS code. Other browsers can use the one-time-code keyboard suggestion.',
   html: `
     <input class="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="OTP lands here" aria-label="One-time code">
     <p class="hint">Send this exact SMS to this phone (the last line must match this site):</p>
@@ -718,7 +684,7 @@ demo({
     let ctrl = null;
     function stop() { ctrl?.abort(); ctrl = null; }
     if (!('OTPCredential' in window)) {
-      status(card, 'WebOTP is Android Chrome only. On iPhone, tap the box and the code shows above the keyboard instead.', 'warn');
+      status(card, 'WebOTP is unavailable here. The user can still enter the code or use a keyboard suggestion.', 'warn');
       $('.listen', card).disabled = true;
     }
     $('.listen', card).addEventListener('click', async () => {
@@ -729,7 +695,7 @@ demo({
         const otp = await navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ctrl.signal });
         $('.otp', card).value = otp.code;
         buzz([40, 40, 40]);
-        status(card, otp.code === code ? 'Got it, and it matches! 🎉' : 'Got a code from the SMS.', 'ok');
+        status(card, otp.code === code ? 'Got it, and it matches! ' : 'Got a code from the SMS.', 'ok');
       } catch (e) { if (e.name !== 'AbortError') fail(card, e); }
     });
     $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
@@ -738,10 +704,8 @@ demo({
 });
 
 demo({
-  id: 'speech', group: 'API tour', emoji: '🗣️',
+  id: 'speech', group: 'API tour',
   title: 'Voice commands (Tamil too)', api: 'Web Speech API (SpeechRecognition)',
-  android: '✅', ios: '✅',
-  supported: () => 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window,
   desc: 'Say a colour and the box changes to it. Try “sivappu”, “neelam”, “pachai” or “manjal” in Tamil mode.',
   html: `
     <select class="lang" aria-label="Language">
@@ -750,7 +714,7 @@ demo({
       <option value="hi-IN">हिन्दी (Hindi)</option>
     </select>
     <div class="speech-out" aria-live="polite">Say “red”, “blue”, “green” or “yellow”…</div>
-    <div class="row"><button class="primary start">🎙️ Listen</button><button class="stop">Stop</button></div>`,
+    <div class="row"><button class="primary start"> Listen</button><button class="stop">Stop</button></div>`,
   init(card) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { status(card, 'Speech recognition isn’t available in this browser.', 'err'); return; }
@@ -790,18 +754,38 @@ demo({
 });
 
 demo({
-  id: 'share', group: 'API tour', emoji: '📤',
+  id: 'share', group: 'API tour',
   title: 'Native share sheet (with files)', api: 'navigator.share · canShare({ files })',
-  android: '✅', ios: '✅',
-  supported: () => 'share' in navigator,
-  desc: 'Opens the phone’s own share sheet, straight into WhatsApp or Instagram. It can even share an image the page just drew.',
-  html: `<div class="row"><button class="primary link">Share this page</button><button class="img">Share a sticker</button></div>`,
+  desc: 'Share a link or sticker with the phone’s share sheet. On browsers without Web Share, copy the link instead.',
+  html: `<div class="row"><button class="primary link">Share this page</button><button class="img">Share a sticker</button></div>
+    <input class="share-url" type="url" readonly aria-label="Page URL for manual copying" hidden>`,
   init(card) {
-    if (!navigator.share) { status(card, 'Web Share isn’t available in this browser.', 'err'); return; }
+    const urlField = $('.share-url', card);
+    urlField.value = publicDemoUrl('share');
+    urlField.hidden = typeof navigator.share === 'function';
+    $('.img', card).hidden = !navigator.canShare || !navigator.share;
     const ignoreCancel = e => { if (e.name !== 'AbortError') fail(card, e); };
 
-    $('.link', card).addEventListener('click', () => {
-      navigator.share({ title: 'Phone Superpowers', text: 'Phone APIs you never knew the web had 🤯', url: location.href }).catch(ignoreCancel);
+    $('.link', card).addEventListener('click', async () => {
+      const url = publicDemoUrl('share');
+      urlField.value = url;
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: 'Phone Superpowers', url });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+      urlField.hidden = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        status(card, 'Page link copied.', 'ok');
+      } catch {
+        urlField.focus();
+        urlField.select();
+        status(card, 'Copy the selected URL to share this page.');
+      }
     });
 
     $('.img', card).addEventListener('click', async () => {
@@ -817,7 +801,7 @@ demo({
         g.fillStyle = '#fff';
         g.textAlign = 'center';
         g.font = '260px system-ui';
-        g.fillText('🦸', 540, 470);
+        g.fillText('WEB', 540, 470);
         g.font = 'bold 84px system-ui';
         g.fillText('I have phone', 540, 680);
         g.fillText('superpowers', 540, 780);
@@ -833,10 +817,8 @@ demo({
 });
 
 demo({
-  id: 'wakelock', group: 'API tour', emoji: '☀️',
+  id: 'wakelock', group: 'API tour',
   title: 'Keep the screen on', api: 'Screen Wake Lock',
-  android: '✅', ios: '✅',
-  supported: () => 'wakeLock' in navigator,
   desc: 'Stops the screen dimming. This is how recipe sites and boarding passes stay on.',
   html: `<p class="big-number awake">Screen can sleep</p><div class="row"><button class="primary toggle">Keep awake</button></div>`,
   init(card) {
@@ -883,14 +865,12 @@ demo({
 });
 
 demo({
-  id: 'bluetooth', group: 'API tour', emoji: '🔵',
+  id: 'bluetooth', group: 'API tour',
   title: 'Talk to Bluetooth gadgets', api: 'Web Bluetooth (GATT)',
-  android: '✅', ios: '❌',
-  supported: () => 'bluetooth' in navigator,
   desc: 'Pair with a smartwatch, earbuds, fitness band or BLE bulb straight from the page and read its battery level.',
   html: `<div class="row"><button class="primary scan">Find a device</button><button class="stop">Disconnect</button></div><dl class="readout"><dt>Device</dt><dd class="dev">–</dd><dt>Battery</dt><dd class="bat">–</dd></dl>`,
   init(card) {
-    if (!('bluetooth' in navigator)) { status(card, 'Web Bluetooth is Chrome only (Android, desktop), not Safari.', 'err'); return; }
+    if (!('bluetooth' in navigator)) { status(card, 'This browser does not expose Web Bluetooth. Keep a manual pairing or setup path.', 'warn'); return; }
     let device = null;
     function stop() { device?.gatt?.disconnect(); device = null; }
 
@@ -922,10 +902,8 @@ demo({
 });
 
 demo({
-  id: 'sensors', group: 'API tour', emoji: '📈',
+  id: 'sensors', group: 'API tour',
   title: 'Raw sensor feed', api: 'Generic Sensor API (Accelerometer, Gyroscope, …)',
-  android: '✅', ios: '❌',
-  supported: () => 'Accelerometer' in window || 'Gyroscope' in window,
   desc: 'Direct access to the phone’s sensors at 60 Hz. The light sensor and magnetometer may need a Chrome flag.',
   html: `<dl class="readout sensor-out"></dl><div class="row"><button class="primary start">Start sensors</button><button class="stop">Stop</button></div>`,
   init(card) {
@@ -962,7 +940,7 @@ demo({
           running.push(s);
         } catch (e) { cells[name].textContent = e.message; }
       }
-      status(card, running.length ? 'Move the phone around.' : 'No Generic Sensor API here. Try Chrome on Android.', running.length ? 'ok' : 'err');
+      status(card, running.length ? 'Move the phone around.' : 'No Generic Sensor API is available here. Use the standard motion events when supported.', running.length ? 'ok' : 'warn');
     });
     $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
     return stop;
@@ -970,10 +948,8 @@ demo({
 });
 
 demo({
-  id: 'touch', group: 'API tour', emoji: '🖐️',
+  id: 'touch', group: 'API tour',
   title: 'Ten-finger paint', api: 'Pointer Events (multi-touch, pressure)',
-  android: '✅', ios: '✅',
-  supported: () => 'PointerEvent' in window,
   desc: 'Every finger gets its own colour. Put your whole hand on it, or pass the phone to a friend and paint together.',
   html: `<canvas class="paint"></canvas><div class="row"><span class="fingers">Fingers: 0 (most: 0)</span><button class="clear">Clear</button></div>`,
   init(card) {
@@ -1027,10 +1003,8 @@ demo({
 });
 
 demo({
-  id: 'device', group: 'API tour', emoji: '🔋',
+  id: 'device', group: 'API tour',
   title: 'Battery, network & device hints', api: 'getBattery · navigator.connection · deviceMemory',
-  android: '✅', ios: '❌',
-  supported: () => 'getBattery' in navigator || 'connection' in navigator,
   desc: 'The page can see battery level, charging, whether you’re on 4G or Wi‑Fi, and roughly how powerful the phone is. Plug in the charger and watch it update.',
   html: `<dl class="readout dev-out"></dl>`,
   init(card) {
@@ -1051,7 +1025,7 @@ demo({
       navigator.getBattery().then(b => {
         const upd = () => {
           set('Battery', `${Math.round(b.level * 100)}%`);
-          set('Charging', b.charging ? 'yes ⚡' : 'no');
+          set('Charging', b.charging ? 'yes ' : 'no');
         };
         upd();
         offs.push(listen(b, 'levelchange', upd), listen(b, 'chargingchange', () => { upd(); buzz(50); }));
@@ -1079,10 +1053,8 @@ demo({
 });
 
 demo({
-  id: 'orientation', group: 'API tour', emoji: '🔄',
+  id: 'orientation', group: 'API tour',
   title: 'Fullscreen + lock to landscape', api: 'Fullscreen API · screen.orientation.lock()',
-  android: '✅', ios: '❌',
-  supported: () => !!document.documentElement.requestFullscreen && !!screen.orientation?.lock,
   desc: 'Game mode: go fullscreen and lock the screen sideways so rotating the phone does nothing.',
   html: `<p class="big-number ori">–</p><div class="grid2"><button class="primary land">Landscape</button><button class="port">Portrait</button></div><div class="row"><button class="exit">Exit fullscreen</button></div>`,
   init(card) {
@@ -1096,7 +1068,7 @@ demo({
 
     async function lock(type) {
       try {
-        if (!document.documentElement.requestFullscreen) throw new Error('This browser can’t go fullscreen (iPhone Safari only allows it for videos).');
+        if (!document.documentElement.requestFullscreen) throw new Error('This browser cannot enter fullscreen from this page.');
         if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
         await screen.orientation.lock(type);
         status(card, `Locked to ${type}. Try rotating the phone.`, 'ok');
@@ -1115,10 +1087,8 @@ demo({
 });
 
 demo({
-  id: 'fold', group: 'API tour', emoji: '📖',
+  id: 'fold', group: 'API tour',
   title: 'Foldable phone posture', api: 'Device Posture API · Viewport Segments API',
-  android: '✅ foldables', ios: '❌',
-  supported: () => 'devicePosture' in navigator || 'viewport' in window,
   desc: 'On a Galaxy Fold or Flip, Pixel Fold or similar, the page knows when you half-fold the phone and where the hinge is, so it can lay out around it.',
   html: `<dl class="readout"><dt>Posture</dt><dd class="posture">–</dd><dt>Screen segments</dt><dd class="segs">–</dd></dl><p class="big-number fold-msg"></p>`,
   init(card) {
@@ -1127,7 +1097,7 @@ demo({
       const segs = window.viewport?.segments;
       $('.posture', card).textContent = posture ?? 'not supported';
       $('.segs', card).textContent = segs ? `${segs.length} ${segs.length > 1 ? '(hinge detected!)' : ''}` : 'not supported';
-      $('.fold-msg', card).textContent = posture === 'folded' ? '📖 Half-folded. Laptop mode!' : posture === 'continuous' ? 'Flat. Try folding it halfway.' : '';
+      $('.fold-msg', card).textContent = posture === 'folded' ? 'Half-folded. Laptop mode.' : posture === 'continuous' ? 'Flat. Try folding it halfway.' : '';
     };
     show();
     navigator.devicePosture?.addEventListener('change', () => { show(); buzz(60); });
@@ -1137,10 +1107,8 @@ demo({
 });
 
 demo({
-  id: 'ar', group: 'API tour', emoji: '🧑‍🚀',
+  id: 'ar', group: 'API tour',
   title: 'Put a 3D model in the room', api: 'WebXR / Scene Viewer / Quick Look via <model-viewer>',
-  android: '✅ ARCore', ios: '✅ Quick Look',
-  supported: () => null,
   desc: 'Place a life-size astronaut on the stage floor. Load the model, then tap the AR button in the corner.',
   html: `<div class="ar-slot"></div><div class="row"><button class="primary load">Load 3D model</button></div>`,
   init(card) {
@@ -1158,7 +1126,7 @@ demo({
         mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
         mv.setAttribute('loading', 'eager');
         mv.addEventListener('error', () => status(card, 'Couldn’t download the 3D model.', 'err'));
-        mv.addEventListener('load', () => status(card, mv.canActivateAR ? 'Tap the AR button in the corner of the model.' : 'Model loaded. AR needs a phone with ARCore or an iPhone.', mv.canActivateAR ? 'ok' : 'warn'));
+        mv.addEventListener('load', () => status(card, mv.canActivateAR ? 'Tap the AR button in the corner of the model.' : 'Model loaded. AR is not available on this browser or device.', mv.canActivateAR ? 'ok' : 'warn'));
         $('.ar-slot', card).append(mv);
       };
       s.onerror = () => { $('.load', card).disabled = false; status(card, 'Couldn’t load the 3D viewer. Check the connection.', 'err'); };
@@ -1167,76 +1135,210 @@ demo({
   },
 });
 
-// ---------- render ----------
-function render() {
-  const main = $('#demos');
-  let group = '';
-  let works = 0;
-  for (const d of demos) {
-    if (d.group !== group) {
-      group = d.group;
-      const h = document.createElement('h2');
-      h.className = 'group-title';
-      h.textContent = group;
-      main.append(h);
+demo({
+  id: 'vr', group: 'Adapt the experience',
+  title: 'Step inside the scene', api: 'WebXR · navigator.xr.requestSession() · XRWebGLLayer',
+  desc: 'A real immersive VR session when the browser and headset support it. The live preview stays available on phones and laptops without a headset.',
+  html: `<div class="vr-stage"><div class="vr-object" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Immersive scene preview</p></div><div class="row"><button class="primary enter-vr"><i data-lucide="glasses"></i> Enter VR</button></div>`,
+  init(card) {
+    const button = $('.enter-vr', card);
+    const stage = $('.vr-stage', card);
+    let session;
+    let gl;
+    let raf;
+    let program;
+    let buffer;
+    let positionLocation;
+    let matrixLocation;
+    const vertexShader = `attribute vec3 position; uniform mat4 mvp; void main(){ gl_Position=mvp*vec4(position,1.0); }`;
+    const fragmentShader = `precision mediump float; void main(){ gl_FragColor=vec4(0.30,0.82,0.91,1.0); }`;
+    const vertices = new Float32Array([
+      -1,-1,1, 1,-1,1, 1,1,1, -1,-1,1, 1,1,1, -1,1,1,
+      1,-1,-1, -1,-1,-1, -1,1,-1, 1,-1,-1, -1,1,-1, 1,1,-1,
+      -1,1,1, 1,1,1, 1,1,-1, -1,1,1, 1,1,-1, -1,1,-1,
+      -1,-1,-1, 1,-1,-1, 1,-1,1, -1,-1,-1, 1,-1,1, -1,-1,1,
+      1,-1,1, 1,-1,-1, 1,1,-1, 1,-1,1, 1,1,-1, 1,1,1,
+      -1,-1,-1, -1,-1,1, -1,1,1, -1,-1,-1, -1,1,1, -1,1,-1,
+    ]);
+    function compile(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source); gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      return shader;
     }
-    const ok = d.supported();
-    if (ok) works++;
-    const state = ok === true ? 'yes' : ok === false ? 'no' : 'maybe';
-    const card = document.createElement('section');
-    card.className = 'card';
-    card.id = d.id;
-    card.dataset.ok = state;
-    card.innerHTML = `
-      <button class="card-head" aria-expanded="false">
-        <span class="emoji">${d.emoji}</span>
-        <span class="titles"><span class="title"></span><span class="api"></span></span>
-        <span class="badge">${{ yes: 'Works here', no: 'Not here', maybe: 'Try it' }[state]}</span>
-      </button>
-      <div class="card-body" hidden>
-        <p class="desc"></p>
-        <p class="platforms">Android Chrome ${d.android} · iPhone Safari ${d.ios}</p>
-        <div class="demo-ui">${d.html}</div>
-        <p class="status" role="status" aria-live="polite"></p>
-      </div>`;
-    $('.title', card).textContent = d.title;
-    $('.api', card).textContent = d.api;
-    $('.desc', card).textContent = d.desc;
-    main.append(card);
+    function multiply(a, b) {
+      const out = new Float32Array(16);
+      for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++)
+        out[col * 4 + row] = a[row] * b[col * 4] + a[4 + row] * b[col * 4 + 1] + a[8 + row] * b[col * 4 + 2] + a[12 + row] * b[col * 4 + 3];
+      return out;
+    }
+    function modelMatrix(time) {
+      const a = time * 0.00045, c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,-2.5,1]);
+    }
+    async function enter() {
+      if (!navigator.xr) throw new Error('WebXR is unavailable here. Try Chrome on a supported headset.');
+      if (!await navigator.xr.isSessionSupported('immersive-vr')) throw new Error('This browser or device does not support immersive VR. The 3D preview is still available.');
+      gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true, alpha: false });
+      if (!gl) throw new Error('WebGL is unavailable in this browser.');
+      const vs = compile(gl.VERTEX_SHADER, vertexShader), fs = compile(gl.FRAGMENT_SHADER, fragmentShader);
+      program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      positionLocation = gl.getAttribLocation(program, 'position'); matrixLocation = gl.getUniformLocation(program, 'mvp');
+      buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+      await gl.makeXRCompatible();
+      session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+      const space = await session.requestReferenceSpace('local-floor').catch(() => session.requestReferenceSpace('local'));
+      status(card, 'VR session active. Remove the headset or use its exit control to return.', 'ok');
+      const draw = (time, frame) => {
+        if (!session) return;
+        const pose = frame.getViewerPose(space);
+        if (pose) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer);
+          gl.clearColor(0.025, 0.04, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.enable(gl.DEPTH_TEST); gl.useProgram(program); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.enableVertexAttribArray(positionLocation); gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+          for (const view of pose.views) {
+            const viewport = session.renderState.baseLayer.getViewport(view);
+            gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
+            gl.uniformMatrix4fv(matrixLocation, false, multiply(view.projectionMatrix, multiply(view.transform.inverse.matrix, modelMatrix(time))));
+            gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 3);
+          }
+        }
+        raf = session.requestAnimationFrame(draw);
+      };
+      session.addEventListener('end', () => { session = null; cancelAnimationFrame(raf); status(card, 'VR session ended.'); });
+      raf = session.requestAnimationFrame(draw);
+    }
+    button.addEventListener('click', () => enter().catch(error => status(card, error.message, 'warn')));
+    const explainFallback = () => status(card, 'Immersive VR needs a supported browser and headset. Try the 3D preview here, then scan this demo on a headset-ready phone.', 'warn');
+    if (!navigator.xr?.isSessionSupported) explainFallback();
+    else navigator.xr.isSessionSupported('immersive-vr').then(supported => { if (!supported) explainFallback(); }).catch(explainFallback);
+    return () => { session?.end(); };
+  },
+});
 
-    const head = $('.card-head', card), body = $('.card-body', card);
-    let started = false, stopFn;
-    head.addEventListener('click', () => {
-      const open = body.hidden;
-      body.hidden = !open;
-      head.setAttribute('aria-expanded', String(open));
-      if (open && !started) {
-        started = true;
-        try { stopFn = d.init(card); } catch (e) { fail(card, e); }
-      } else if (!open) {
-        stopFn?.();
-      }
-    });
-  }
-  $('#tally').textContent = `${works} of ${demos.length} work on this phone`;
+// ---------- guided, chapter-aligned gallery ----------
+const demoChapters = [
+  { title: 'Sense & motion', ids: ['wand', 'tilt', 'shake', 'compass', 'sensors'] },
+  { title: 'Capture & create', ids: ['light-show', 'balloon', 'barcode'] },
+  { title: 'Connect nearby', ids: ['nfc', 'bluetooth', 'contacts'] },
+  { title: 'Respond naturally', ids: ['share', 'wakelock', 'otp', 'vibrate', 'speech'] },
+  { title: 'Adapt the experience', ids: ['vr', 'touch', 'device', 'orientation', 'fold', 'ar'] },
+];
+const iconNames = {
+  wand: 'move-up-right', tilt: 'move-3d', shake: 'activity', compass: 'compass', sensors: 'gauge',
+  'light-show': 'flashlight', balloon: 'audio-lines', barcode: 'scan-line', nfc: 'radio',
+  bluetooth: 'bluetooth', contacts: 'contact-round', share: 'share-2', wakelock: 'sun', otp: 'message-square-code',
+  vibrate: 'vibrate', speech: 'mic', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left',
+  ar: 'box', vr: 'glasses',
+};
+const iconSvg = (name) => `<i class="demo-icon" data-lucide="${name}" aria-hidden="true"></i>`;
+const actionIcons = {
+  wand: 'move-up-right', balloon: 'mic', tilt: 'move-3d', shake: 'activity', compass: 'compass',
+  'light-show': 'flashlight', vibrate: 'vibrate', nfc: 'radio', barcode: 'scan-line', contacts: 'contact-round',
+  otp: 'message-square-code', speech: 'mic', share: 'share-2', wakelock: 'sun', bluetooth: 'bluetooth',
+  sensors: 'gauge', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left', ar: 'box', vr: 'glasses',
+};
+function addActionIcons(card, id) {
+  const add = (button, name) => {
+    if (!button || button.querySelector('[data-lucide]')) return;
+    const icon = document.createElement('i'); icon.dataset.lucide = name; icon.setAttribute('aria-hidden', 'true');
+    button.prepend(icon); button.classList.add('icon-action');
+  };
+  card.querySelectorAll('[data-pat]').forEach(button => add(button, ({ strobe: 'flashlight', rainbow: 'palette', sos: 'radio', kuthu: 'music-2' })[button.dataset.pat]));
+  card.querySelectorAll('[data-team]').forEach(button => add(button, button.dataset.team === 'idli' ? 'circle' : 'circle-dot'));
+  card.querySelectorAll('[data-p]').forEach(button => add(button, ({ tap: 'hand', heart: 'heart-pulse', sos: 'radio', entry: 'volume-2' })[button.dataset.p]));
+  card.querySelectorAll('.start, .load, .enter-vr').forEach(button => add(button, button.classList.contains('enter-vr') ? 'glasses' : button.classList.contains('load') ? 'box' : actionIcons[id] || 'play'));
+  card.querySelectorAll('.stop').forEach(button => add(button, 'square'));
+}
+const byId = new Map(demos.map(item => [item.id, item]));
+const orderedIds = demoChapters.flatMap(chapter => chapter.ids);
+if (orderedIds.length !== demos.length || new Set(orderedIds).size !== demos.length || orderedIds.some(id => !byId.has(id))) {
+  throw new Error('Demo chapter order must include each demo exactly once.');
+}
+
+let chapterIndex = 0;
+let demoIndex = 0;
+let cleanupCurrent;
+const main = $('#demos');
+const chapterNav = $('#chapter-nav');
+const publicBase = 'https://jaga3421.github.io/phone-superpowers/';
+const publicDemoUrl = id => `${publicBase}demo/${id ? `#${encodeURIComponent(id)}` : ''}`;
+
+function chapterFor(id) { return demoChapters.findIndex(chapter => chapter.ids.includes(id)); }
+function escapeHtml(value) { return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
+function renderChapterNav() {
+  chapterNav.innerHTML = demoChapters.map((chapter, index) =>
+    `<button type="button" class="chapter-tab" data-chapter="${index}" aria-current="${index === chapterIndex ? 'step' : 'false'}"><span>${String(index + 1).padStart(2, '0')}</span>${chapter.title}</button>`
+  ).join('');
+  chapterNav.querySelectorAll('[data-chapter]').forEach(button => button.addEventListener('click', () => showDemo(Number(button.dataset.chapter), 0)));
+}
+function renderCurrentDemo(updateUrl = false) {
+  const chapter = demoChapters[chapterIndex];
+  const id = chapter.ids[demoIndex];
+  const d = byId.get(id);
+  cleanupCurrent?.(); cleanupCurrent = undefined;
+  main.innerHTML = `
+    <div class="chapter-heading"><span class="chapter-index">${String(chapterIndex + 1).padStart(2, '0')}</span><div><p class="kicker">${chapter.title}</p><h2>${d.title}</h2></div><span class="chapter-count">${demoIndex + 1} / ${chapter.ids.length}</span></div>
+    <section class="feature-card" id="${d.id}">
+      <div class="feature-title">${iconSvg(iconNames[d.id] || 'sparkles')}<div><span class="feature-api"></span><p class="desc"></p></div></div>
+      <div class="demo-ui">${d.html}</div>
+      <p class="status" role="status" aria-live="polite"></p>
+      <details class="code-example"><summary><span>API spotlight</span><span class="code-api"></span></summary><pre><code></code></pre></details>
+    </section>
+    <div class="demo-navigation"><button type="button" class="nav-button previous-demo" ${chapterIndex === 0 && demoIndex === 0 ? 'disabled' : ''}><i data-lucide="arrow-left"></i><span>Previous</span></button><label class="demo-picker"><span>In this chapter</span><select aria-label="Choose a demo">${chapter.ids.map((demoId, index) => `<option value="${index}" ${index === demoIndex ? 'selected' : ''}>${index + 1}. ${byId.get(demoId).title}</option>`).join('')}</select></label><button type="button" class="nav-button next-demo"><span>${demoIndex === chapter.ids.length - 1 ? 'Next chapter' : 'Next'}</span><i data-lucide="arrow-right"></i></button></div>`;
+  $('.feature-api', main).textContent = d.api;
+  $('.desc', main).textContent = d.desc;
+  const code = window.demoExamples?.[d.id] || 'Example coming soon.';
+  const focus = window.demoExampleFocus?.[d.id];
+  const escaped = escapeHtml(code);
+  $('.code-example code', main).innerHTML = focus && code.includes(focus)
+    ? escaped.replace(escapeHtml(focus), `<mark>${escapeHtml(focus)}</mark>`)
+    : escaped;
+  $('.code-api', main).textContent = focus || d.api;
+  $('.previous-demo', main).addEventListener('click', () => stepDemo(-1));
+  $('.next-demo', main).addEventListener('click', () => stepDemo(1));
+  $('.demo-picker select', main).addEventListener('change', event => showDemo(chapterIndex, Number(event.target.value)));
+  try { cleanupCurrent = d.init(main.querySelector('.feature-card')); } catch (error) { fail(main.querySelector('.feature-card'), error); }
+  addActionIcons(main.querySelector('.feature-card'), id);
+  renderChapterNav();
+  if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.7 } });
+  if (updateUrl) history.replaceState(null, '', `${location.pathname}${location.search}#${id}`);
+}
+function showDemo(chapter, index, updateUrl = true) {
+  chapterIndex = (chapter + demoChapters.length) % demoChapters.length;
+  demoIndex = Math.max(0, Math.min(demoChapters[chapterIndex].ids.length - 1, index));
+  renderCurrentDemo(updateUrl);
+  if (updateUrl) main.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+}
+function stepDemo(direction) {
+  const nextIndex = demoIndex + direction;
+  if (nextIndex >= 0 && nextIndex < demoChapters[chapterIndex].ids.length) return showDemo(chapterIndex, nextIndex);
+  if (direction > 0 && chapterIndex < demoChapters.length - 1) return showDemo(chapterIndex + 1, 0);
+  if (direction < 0 && chapterIndex > 0) return showDemo(chapterIndex - 1, demoChapters[chapterIndex - 1].ids.length - 1);
+}
+function render() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  const chapter = chapterFor(hash);
+  if (chapter >= 0) { chapterIndex = chapter; demoIndex = demoChapters[chapter].ids.indexOf(hash); }
+  renderCurrentDemo(false);
 }
 
 function setupChrome() {
   if (!window.isSecureContext) $('#insecure').hidden = false;
 
-  const only = $('#only-ok');
-  only.addEventListener('change', () => document.body.classList.toggle('only-ok', only.checked));
-
   const qr = $('#qr');
   let qrDrawn = false;
   $('#qr-btn').addEventListener('click', () => {
     qr.hidden = false;
-    $('#qr-url').textContent = location.href;
+    $('#qr-url').textContent = publicBase + 'demo/';
     if (qrDrawn) return;
     const s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
     s.onload = () => {
-      new QRCode($('#qr-code'), { text: location.href, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M });
+      new QRCode($('#qr-code'), { text: publicBase + 'demo/', width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M });
       qrDrawn = true;
     };
     document.head.append(s);
@@ -1248,3 +1350,12 @@ function setupChrome() {
 
 render();
 setupChrome();
+window.addEventListener('hashchange', () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const chapter = chapterFor(id);
+  if (chapter >= 0) showDemo(chapter, demoChapters[chapter].ids.indexOf(id), false);
+});
+if (new URLSearchParams(location.search).get('view') === 'code') {
+  const codePanel = $('.code-example', main);
+  if (codePanel) codePanel.open = true;
+}

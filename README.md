@@ -7,38 +7,13 @@ By Jagadeesh Jayachandran, Lead Developer at Turing, for Chennai Web Engineering
 - **Slides:** https://jaga3421.github.io/phone-superpowers/ (arrow keys or swipe, `F` for fullscreen)
 - **Demos:** https://jaga3421.github.io/phone-superpowers/demo/
 
-Open the demos on your phone. Best on Chrome for Android; iPhones get fallbacks where Safari allows them.
+Open the demos on your phone and move through one focused experience at a time. Each code spotlight highlights the API call behind that demo. API availability depends on the browser, device, secure context and permissions, so feature-detect and try the actual target devices.
 
-## Crowd games
+## Capability chapters and live demos
 
-| Demo | APIs | Android | iPhone |
-|---|---|---|---|
-| Audience light show | Camera torch, screen, vibration | ✅ | ⚠️ screen only |
-| Magic wand duel | DeviceMotion `rotationRate`, Web Audio | ✅ | ✅ |
-| Blow to pop the balloon | Microphone + `AnalyserNode` | ✅ | ✅ |
-| Tilt the ball into the hole | DeviceOrientation | ✅ | ✅ |
-| Shake battle: Idli vs Dosa | DeviceMotion acceleration | ✅ | ✅ |
-| Point to Marina Beach | Geolocation + compass heading | ✅ | ✅ |
+The deck and demo gallery use the same order: Sense & motion, Capture & create, Connect nearby, Respond naturally, then Adapt the experience. The gallery has 22 examples, including motion, camera and microphone demos, NFC, Bluetooth, sharing, WebOTP, touch, foldables, 3D/AR and an immersive WebXR VR highlight.
 
-## API tour
-
-| Demo | APIs | Android | iPhone |
-|---|---|---|---|
-| Vibration & haptics | `navigator.vibrate`, `<input switch>` haptic trick | ✅ | ⚠️ |
-| Read & write NFC tags | Web NFC | ✅ | ❌ |
-| Native QR & barcode scanner | `BarcodeDetector` | ✅ | ❌ |
-| Contact picker | Contact Picker API | ✅ | ❌ |
-| Auto-read SMS OTP | WebOTP | ✅ | ⚠️ keyboard autofill |
-| Voice commands (Tamil too) | Web Speech API | ✅ | ✅ |
-| Native share sheet with files | Web Share | ✅ | ✅ |
-| Keep the screen on | Screen Wake Lock | ✅ | ✅ |
-| Talk to Bluetooth gadgets | Web Bluetooth | ✅ | ❌ |
-| Raw sensor feed | Generic Sensor API | ✅ | ❌ |
-| Ten-finger paint | Pointer Events | ✅ | ✅ |
-| Battery, network & device hints | Battery Status, Network Information | ✅ | ❌ |
-| Fullscreen + lock orientation | Fullscreen, Screen Orientation | ✅ | ❌ |
-| Foldable phone posture | Device Posture, Viewport Segments | ✅ foldables | ❌ |
-| 3D model in the room | `<model-viewer>` (WebXR / Scene Viewer / Quick Look) | ✅ | ✅ |
+The examples are starting points, not a promise that every API is available everywhere. Handle permission denial, missing hardware, API errors and browser-specific behavior.
 
 ## Run locally
 
@@ -47,5 +22,7 @@ No build step. Any static server works, but most of these APIs need HTTPS (or `l
 ```bash
 python3 -m http.server 8000
 ```
+
+Slide links and QR codes use the public GitHub Pages address so they open on audience phones, including during a local preview. Before the talk, scan the hosted VR demo QR with a headset-ready phone and confirm the browser supports immersive WebXR. See [TODO.md](TODO.md).
 
 To test on a phone over your LAN you need HTTPS. The GitHub Pages link is the easiest way.

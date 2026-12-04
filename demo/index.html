@@ -10,21 +10,19 @@
 </head>
 <body>
   <header class="hero">
-    <p class="kicker">Chennai Web Dev Meetup</p>
-    <h1>Your phone can do <em>that</em> from a browser?</h1>
-    <p class="sub">Phone APIs you probably haven't touched. No app install, just this page. Tap a card to open the demo.</p>
-    <div class="hero-row">
-      <span id="tally" class="tally"></span>
-      <button id="qr-btn" class="ghost">Show QR</button>
-    </div>
-    <label class="check filter"><input type="checkbox" id="only-ok"> Only show what works on this phone</label>
+    <a class="back-link" href="https://jaga3421.github.io/phone-superpowers/">Phone Superpowers <span>Talk deck</span></a>
+    <p class="kicker">Chennai Web Dev Meetup · Field guide</p>
+    <h1>Mobile moments,<br><em>built for the web.</em></h1>
+    <p class="sub">Move through the same five chapters as the talk. Open one focused demo, try it, then inspect the API call behind it.</p>
+    <div class="hero-row"><button id="qr-btn" class="ghost"><i data-lucide="qr-code"></i> Share this guide</button></div>
     <p id="insecure" class="status" data-kind="err" hidden>This page isn't on HTTPS, so most of these APIs are switched off. Open the https:// link instead.</p>
   </header>
 
-  <main id="demos"></main>
+  <nav id="chapter-nav" aria-label="Talk chapters"></nav>
+  <main id="demos" aria-live="polite"></main>
 
   <footer>
-    <p>Best on Chrome for Android. iPhones get fallbacks where Safari allows them.</p>
+    <p>API availability varies by browser, device and permissions. Test on your target phones and keep a useful fallback.</p>
   </footer>
 
   <div id="stage" hidden></div>
@@ -36,6 +34,8 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="examples.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
