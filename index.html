@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b18">
   <title>Phone Superpowers</title>
   <meta name="description" content="A visual tour of mobile experiences built with browser APIs.">
-  <link rel="stylesheet" href="deck.css?v=phone-ar-4">
+  <link rel="stylesheet" href="deck.css?v=demo-story-2">
 </head>
 <body>
 <div class="stage-backdrop" aria-hidden="true"></div>
@@ -50,200 +50,10 @@
       <li class="story-beat" data-chapter="capture"><span class="chapter-number" aria-hidden="true">02</span><b>Capture &amp; create</b><small>Light the room.</small><i class="story-rule" aria-hidden="true"></i></li>
       <li class="story-beat" data-chapter="connect"><span class="chapter-number" aria-hidden="true">03</span><b>Connect nearby</b><small>Scan a tag.</small><i class="story-rule" aria-hidden="true"></i></li>
       <li class="story-beat" data-chapter="respond"><span class="chapter-number" aria-hidden="true">04</span><b>Respond naturally</b><small>Share a page.</small><i class="story-rule" aria-hidden="true"></i></li>
-      <li class="story-beat" data-chapter="adapt"><span class="chapter-number" aria-hidden="true">05</span><b>Adapt the experience</b><small>Bring 3D into the room.</small><i class="story-rule" aria-hidden="true"></i></li>
+      <li class="story-beat" data-chapter="adapt"><span class="chapter-number" aria-hidden="true">05</span><b>Hardware &amp; depth</b><small>Bring 3D into the room.</small><i class="story-rule" aria-hidden="true"></i></li>
     </ol>
   </section>
-
-  <section data-scene="sense" class="slide capability-slide sense-slide" data-chapter="sense" data-label="Sense and motion">
-    <div class="chapter-copy">
-      <p class="kicker"><i class="flick-mark" data-motion-marker aria-hidden="true"></i>01 · Sense &amp; motion</p>
-      <h2>A flick becomes<br><em>a spell.</em></h2>
-      <p class="lead">The gyroscope measures how fast the phone turns. A quick flick crosses the threshold and casts the spell.</p>
-    </div>
-    <div class="chapter-code">
-      <svg class="scene-motif motif-sense" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M6 30 Q20 30 31 18 T66 5"/><path data-stroke="1" d="M42 11 Q52 6 59 7"/></svg>
-      <p class="sample-title">DeviceMotion <span>rotation rate · degrees/second</span></p>
-      <pre><code><span class="kw">function</span> onMotion(event) {
-  <span class="kw">const</span> r = event.rotationRate;
-  <span class="kw">if</span> (!r) return;
-
-  <span class="kw">const</span> speed = Math.hypot(
-    r.alpha, r.beta, r.gamma
-  );
-  <span class="kw">if</span> (<mark class="flick-threshold">speed &gt; 350</mark>) cast();
-}
-
-addEventListener(
-  <span class="str">"devicemotion"</span>, onMotion
-);</code></pre>
-      <p class="code-foot">Ask for motion access from a tap when required. Offer a button for people who prefer to tap.</p>
-    </div>
-  </section>
-
-  <section data-scene="wand" class="slide demo-slide wand-checkpoint" data-chapter="sense" data-label="Try Magic wand duel" data-demo-target="wand">
-    <div class="demo-copy">
-      <p class="kicker"><i class="flick-mark" data-motion-marker aria-hidden="true"></i>01 · Sense &amp; motion</p>
-      <h2>Try <em>Magic wand duel.</em></h2>
-      <p class="lead">Open the demo, tap <b>Pick up the wand</b>, then flick your phone once.</p>
-      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#wand">demo/#wand</a>
-      <div class="demo-picks" role="group" aria-label="More Sense demos">
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#tilt">Tilt the ball</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#shake">Shake battle</a>
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#compass">Marina Beach compass</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#sensors">Raw sensor feed</a>
-      </div>
-    </div>
-    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-wand" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M6 29 Q23 29 36 16 T70 4"/><path data-stroke="1" d="M43 13 L52 8"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open Magic wand duel</span></div>
-  </section>
-
-  <section data-scene="capture" class="slide capability-slide capture-slide" data-chapter="capture" data-label="Capture and create">
-    <div class="chapter-copy">
-      <p class="kicker"><i class="lens-mark" data-motion-marker aria-hidden="true"></i>02 · Capture &amp; create</p>
-      <h2>Turn the camera<br><em>into a light.</em></h2>
-      <p class="lead">Once the camera is open, its video track can switch on the phone’s flashlight. The screen can light up too.</p>
-    </div>
-    <div class="chapter-code">
-      <svg class="scene-motif motif-capture" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M20 18 A18 15 0 1 1 56 18 A18 15 0 1 1 20 18"/><path data-stroke="1" d="M29 18 A9 8 0 1 1 47 18 A9 8 0 1 1 29 18"/></svg>
-      <p class="sample-title">Camera torch <span>video track constraints</span></p>
-      <pre><code><span class="kw">const</span> [track] =
-  stream.getVideoTracks();
-<span class="kw">const</span> caps =
-  track.getCapabilities?.();
-
-<span class="kw">if</span> (caps?.torch) {
-  <span class="kw">const</span> torch = { <span class="str">torch</span>: true };
-  <span class="kw">await</span> track.applyConstraints(
-    { advanced: [torch] });
-} <span class="kw">else</span> {
-  screenLight();
-}</code></pre>
-      <p class="code-foot">If camera access fails, use the screen light. When the show ends, switch off the torch and stop every camera track.</p>
-    </div>
-  </section>
-
-  <section data-scene="light" class="slide demo-slide light-checkpoint" data-chapter="capture" data-label="Try Audience light show" data-demo-target="light-show">
-    <div class="demo-copy">
-      <p class="kicker"><i class="lens-mark" data-motion-marker aria-hidden="true"></i>02 · Capture &amp; create</p>
-      <h2>Light up<br><em>the room.</em></h2>
-      <p class="lead">Open <b>Audience light show</b> and choose <b>Rainbow</b>. Tap the screen to stop.</p>
-      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#light-show">demo/#light-show</a>
-      <div class="demo-picks" role="group" aria-label="More Capture demos">
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#balloon">Blow up a balloon</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#barcode">Scan a barcode</a>
-      </div>
-    </div>
-    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-light" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M5 27 Q15 13 31 13 L70 13"/><path data-stroke="1" d="M11 31 Q21 20 34 20 L60 20"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open Audience light show</span></div>
-  </section>
-
-  <section data-scene="connect" class="slide capability-slide nfc-slide" data-chapter="connect" data-label="Connect nearby">
-    <div class="chapter-copy">
-      <p class="kicker"><i class="nfc-mark" data-motion-marker aria-hidden="true"></i>03 · Connect nearby</p>
-      <h2>Read a<br><em>nearby tag.</em></h2>
-      <p class="lead">Tap <b>Scan a tag</b>, approve access, then hold the tag near the back of the phone.</p>
-      <p class="device-note">Requires an NFC-enabled Android phone, Web NFC and an NDEF tag. Bank and metro cards often protect their contents instead of exposing NDEF records.</p>
-    </div>
-    <div class="chapter-code">
-      <svg class="scene-motif motif-connect" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M20 28 Q21 15 34 12"/><path data-stroke="1" d="M12 30 Q14 8 38 3"/></svg>
-      <p class="sample-title">Web NFC <span>reading an NDEF tag</span></p>
-      <pre><code>scanButton.onclick = <span class="kw">async</span> () =&gt; {
-  <span class="kw">const</span> reader = <span class="kw">new</span> NDEFReader();
-
-  reader.onreading = event =&gt; {
-    show(event.message.records);
-  };
-
-  <span class="kw">await</span> reader.scan();
-};</code></pre>
-      <p class="code-foot">Check for <code>NDEFReader</code> before offering Scan. The browser reads NDEF records; payment and transit credentials stay protected.</p>
-    </div>
-  </section>
-
-  <section data-scene="tag" class="slide demo-slide nfc-checkpoint" data-chapter="connect" data-label="Try reading an NFC tag" data-demo-target="nfc">
-    <div class="demo-copy">
-      <p class="kicker"><i class="nfc-mark" data-motion-marker aria-hidden="true"></i>03 · Connect nearby</p>
-      <h2>Scan an <br><em>NFC tag.</em></h2>
-      <p class="lead">Use an NDEF sticker for a reliable scan. Bank and metro cards may keep their contents private; the browser will show a friendly no-readable-record response.</p>
-      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#nfc">demo/#nfc</a>
-      <p class="example-note">No tag? <a href="https://jaga3421.github.io/phone-superpowers/demo/?view=code#nfc">See a code example</a>.</p>
-      <div class="demo-picks" role="group" aria-label="More Connect demos">
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#bluetooth">Bluetooth</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#contacts">Contact picker</a>
-      </div>
-    </div>
-    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-tag" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M15 28 Q20 16 34 14"/><path data-stroke="1" d="M8 29 Q14 8 38 5"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open the NFC demo</span></div>
-  </section>
-
-  <section data-scene="respond" class="slide capability-slide share-slide" data-chapter="respond" data-label="Respond naturally">
-    <div class="chapter-copy">
-      <p class="kicker"><i class="share-mark" data-motion-marker aria-hidden="true">↗</i>04 · Respond naturally</p>
-      <h2>Share<br><em>this page.</em></h2>
-      <p class="lead">One tap opens the phone’s share sheet. The person holding the phone chooses where the link goes.</p>
-      <div class="api-tags" aria-label="Other response APIs"><span>Wake Lock</span><span>WebOTP</span><span>Vibration</span></div>
-    </div>
-    <div class="chapter-code">
-      <svg class="scene-motif motif-respond" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M10 29 Q32 28 48 9 L56 5 M43 5 L56 5 L55 17"/><path data-stroke="1" d="M48 21 L69 21 Q73 21 73 25 L73 30 L45 30"/></svg>
-      <p class="sample-title">Web Share <span>share sheet or clipboard</span></p>
-      <pre><code><span class="kw">const</span> url = location.href;
-urlField.value = url;
-
-button.onclick = <span class="kw">async</span> () =&gt; {
-  <span class="kw">if</span> (navigator.share) {
-    <span class="kw">return</span> <span class="share-call">navigator.share</span>(
-      { url });
-  }
-  <span class="kw">try</span> {
-    <span class="kw">await</span> navigator.clipboard
-      .<span class="share-call">writeText</span>(url);
-  } <span class="kw">catch</span> { urlField.select(); }
-};</code></pre>
-      <p class="code-foot">Keep the URL in a visible, read-only text field. If clipboard access is missing or denied, select it for manual copying.</p>
-    </div>
-  </section>
-
-  <section data-scene="share" class="slide demo-slide share-checkpoint" data-chapter="respond" data-label="Try the share sheet" data-demo-target="share">
-    <div class="demo-copy">
-      <p class="kicker"><i class="share-mark" data-motion-marker aria-hidden="true">↗</i>04 · Respond naturally</p>
-      <h2>Open the<br><em>share sheet.</em></h2>
-      <p class="lead">Tap <b>Share this page</b>, then dismiss the share sheet without choosing a recipient.</p>
-      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#share">demo/#share</a>
-      <div class="demo-picks" role="group" aria-label="More Respond demos">
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#wakelock">Keep awake</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#otp">One-time code</a>
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#vibrate">Haptics</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#speech">Voice commands</a>
-      </div>
-    </div>
-    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-share" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M12 25 L38 25 L44 19 L69 19"/><path data-stroke="1" d="M7 31 L71 31 Q74 31 74 27 L74 17 Q74 14 70 14 L45 14"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open the share demo</span></div>
-  </section>
-
-  <section data-scene="adapt" class="slide capability-slide paint-slide" data-chapter="adapt" data-label="Adapt the experience">
-    <div class="chapter-copy">
-      <p class="kicker"><i class="stroke-mark" data-motion-marker aria-hidden="true"></i>05 · Adapt the experience</p>
-      <h2>Bring 3D<br><em>into the room.</em></h2>
-      <p class="lead">WebXR can layer moving 3D objects over a phone’s camera view. If live AR is unavailable, keep the same scene moving in a browser preview.</p>
-    </div>
-    <div class="chapter-code">
-      <svg class="scene-motif motif-adapt" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M13 12 L48 8 L50 27 L16 31 Z"/><path data-stroke="1" d="M24 6 L59 2 L62 22 L27 26 Z"/><path data-stroke="2" d="M13 12 L24 6 M50 27 L62 22"/></svg>
-      <p class="sample-title">WebXR <span>augmented reality session</span></p>
-      <pre><code><span class="kw">const</span> session = <span class="api-call">await navigator.xr.requestSession</span>(
-  <span class="str">"immersive-ar"</span>, { optionalFeatures: [<span class="str">"local-floor"</span>] }
-);
-<span class="kw">await</span> gl.makeXRCompatible();
-session.updateRenderState({
-  baseLayer: <span class="kw">new</span> XRWebGLLayer(session, gl, { alpha: true })
-});
-<span class="kw">const</span> space = <span class="kw">await</span> session.requestReferenceSpace(<span class="str">"local"</span>);</code></pre>
-      <p class="code-foot">Open camera AR from a user gesture on compatible phones. Keep a moving 3D preview everywhere else.</p>
-    </div>
-  </section>
-
-  <section data-scene="ar-space" class="slide demo-slide paint-checkpoint" data-chapter="adapt" data-label="Try camera AR" data-demo-target="ar-space">
-    <div class="demo-copy">
-      <p class="kicker"><i class="stroke-mark" data-motion-marker aria-hidden="true"></i>05 · Adapt the experience</p>
-      <h2>Watch objects<br><em>take flight.</em></h2>
-      <p class="lead">Scan to watch 3D objects fly through the scene. On a compatible phone, tap <b>View in AR</b> to layer them over the camera view. No headset needed.</p>
-      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#ar-space">demo/#ar-space</a>
-      <div class="demo-picks" role="group" aria-label="More Adapt demos">
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#device">Device hints</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#orientation">Fullscreen</a>
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#fold">Foldable posture</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#ar">Model viewer AR</a>
-      </div>
-    </div>
-    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-ar" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M11 15 L45 10 L48 28 L15 32 Z"/><path data-stroke="1" d="M22 9 L56 4 L59 22 L26 26 Z"/><path data-stroke="2" d="M11 15 L22 9 M48 28 L59 22"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to see 3D AR</span></div>
-  </section>
+  <!-- Chapter explanations and demo checkpoints are generated in talk order by deck-slides.js. -->
 
   <section data-scene="decision" class="slide decision-slide" data-label="Choose the lightest tool">
     <div class="slide-head"><p class="kicker">The product decides</p><h2>Choose the <em>lightest tool</em> that fits.</h2></div>
@@ -292,12 +102,12 @@ npx cap sync</code></pre>
       <p class="kicker">Thank you · Questions?</p>
       <h2>Start with the web.<br><em>Go native for a reason.</em></h2>
       <dl class="close-links">
-        <dt>All 22 demos</dt><dd><a class="demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/">demo/</a></dd>
+        <dt>All 15 demos</dt><dd><a class="demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/">demo/</a></dd>
         <dt>Talk deck</dt><dd><a href="https://jaga3421.github.io/phone-superpowers/">jaga3421.github.io/<wbr>phone-superpowers</a></dd>
       </dl>
       <p class="close-byline">Jagadeesh Jayachandran <span>· Lead Developer, Turing</span></p>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to explore all 22 demos</span></div>
+    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to explore all 15 demos</span></div>
   </section>
 
 </main>
@@ -322,6 +132,7 @@ npx cap sync</code></pre>
 </footer>
 <div id="slide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <script id="deck-icons" defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-<script src="deck.js?v=phone-ar-4"></script>
+<script src="deck-slides.js?v=demo-story-2"></script>
+<script src="deck.js?v=demo-story-2"></script>
 </body>
 </html>

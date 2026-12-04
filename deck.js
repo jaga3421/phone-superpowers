@@ -270,6 +270,12 @@ const boundaries = [
   ['pipeline', 'close', 300, [track('ship:last', 'gallery:edge', 'sense', 0, 240)]]
 ].map(([from, to, duration, tracks]) => ({ name: `${from}-${to}`, from, to, duration, tracks }));
 const pairsByName = new Map(boundaries.map(pair => [pair.name, pair]));
+for (let index = 0; index < slides.length - 1; index++) {
+  const from = slides[index].dataset.scene;
+  const to = slides[index + 1].dataset.scene;
+  const name = `${from}-${to}`;
+  if (!pairsByName.has(name)) pairsByName.set(name, { name, from, to, duration: 360, tracks: [] });
+}
 const pickupTimes = {
   'wand-capture': 160,
   'capture-light': 140,
@@ -282,7 +288,9 @@ function classifyMove(from, to, step, entry) {
   if (entry) return 'entry';
   if (from === to) return step === currentStep ? 'idle' : 'build';
   if (Math.abs(to - from) !== 1) return 'jump';
-  return boundaries[Math.min(from, to)].name;
+  const a = slides[Math.min(from, to)].dataset.scene;
+  const b = slides[Math.max(from, to)].dataset.scene;
+  return `${a}-${b}`;
 }
 function motionAllowed() {
   return (
@@ -833,11 +841,11 @@ function stagePair(run) {
     return;
   }
   const copy = to.querySelector('.chapter-copy,.demo-copy,.slide-head,.close-copy');
-  if (run.forward && run.to !== 15) appear(run, copy, 65, 155);
+  if (run.forward && to.dataset.scene !== 'close') appear(run, copy, 65, 155);
   const code = to.querySelector('.chapter-code');
   if (code) appear(run, code, 45, 155);
   const qr = to.querySelector('.qr-frame');
-  if (qr && run.to !== 15) appear(run, qr, 0, 110);
+  if (qr && to.dataset.scene !== 'close') appear(run, qr, 0, 110);
   if (run.kind === 'ar-space-decision' && run.forward) appear(run, to.querySelector('.decision-connect'), 405, 95);
   const motif = to.querySelector('.scene-motif');
   if (motif) appear(run, motif, Math.max(0, run.pair.duration - 130), 130);
@@ -852,6 +860,15 @@ function playMove(run, source, origin) {
   const to = slides[run.to];
   if (run.kind === 'entry' && run.to === 0) playEntry(run);
   else if (run.kind === 'build') playBuild(run, to);
+  else if (run.pair && !run.pair.tracks.length) {
+    leave(run, slides[run.from], 150);
+    const copy = to.querySelector('.chapter-copy,.demo-copy,.slide-head,.close-copy');
+    const code = to.querySelector('.chapter-code');
+    const qr = to.querySelector('.qr-frame');
+    if (copy) appear(run, copy, 55, 190);
+    if (code) appear(run, code, 90, 210);
+    if (qr && to.dataset.scene !== 'close') appear(run, qr, 130, 210);
+  }
   else if (source) {
     const destination = measureAnchors(to, run.pair, !run.forward, origin, run.toStep);
     run.bounds = visibleBounds(origin, to);

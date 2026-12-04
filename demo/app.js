@@ -85,106 +85,57 @@ const demo = d => demos.push(d);
 
 demo({
   id: 'light-show', group: 'Crowd games',
-  title: 'Audience light show', api: 'Camera torch · Screen · Vibration',
-  desc: 'Every phone in the room becomes a stage light. Switch off the hall lights, count to three, and everyone taps the same pattern.',
+  title: 'Torchlight SOS & disco', api: 'getUserMedia · MediaStreamTrack torch constraint',
+  desc: 'Use the phone’s rear flashlight for an SOS signal or a short disco pattern. The camera stream is released when you stop.',
   html: `
-    <div class="grid2">
-      <button data-pat="strobe"> Strobe</button>
-      <button data-pat="rainbow"> Rainbow</button>
-      <button data-pat="sos"> SOS</button>
-      <button data-pat="kuthu"> Kuthu beat</button>
+    <div class="torch-demo">
+      <div class="torch-emblem" aria-hidden="true"><i data-lucide="flashlight"></i></div>
+      <p class="hint">Flashlight control depends on the phone and browser.</p>
     </div>
-    <label class="check"><input type="checkbox" class="use-torch"> Use the flashlight too</label>
-    <p class="hint">Tap the screen to stop.</p>`,
+    <div class="grid2"><button class="primary" data-pat="sos">SOS</button><button data-pat="disco">Disco</button></div>
+    <div class="row"><button class="stop">Stop</button></div>`,
   init(card) {
-    const stage = $('#stage');
-    let run = 0;
-    let torch = null;
+    let stream = null, track = null, run = 0;
+    const sos = [];
+    for (const mark of '...---...') sos.push([true, mark === '.' ? 180 : 520], [false, 180]);
+    sos.push([false, 900]);
 
-    const patterns = {
-      strobe: () => [['#fff', true, 60], ['#000', false, 90]],
-      sos: () => {
-        const steps = [];
-        for (const c of '...---...') {
-          steps.push(['#fff', true, c === '.' ? 200 : 600], ['#000', false, 200]);
-        }
-        steps.push(['#000', false, 1200]);
-        return steps;
-      },
-      kuthu: () => [
-        ['#ff2d55', true, 90], ['#000', false, 160],
-        ['#ffd60a', true, 90], ['#000', false, 160],
-        ['#ff2d55', true, 90], ['#000', false, 70],
-        ['#ffd60a', true, 90], ['#000', false, 300],
-      ],
-    };
-
-    async function stop() {
-      run++;
-      stage.hidden = true;
-      stage.onclick = null;
-      stage.classList.remove('rainbow-cycle');
-      stage.style.removeProperty('background');
-      if (hasVibrate) navigator.vibrate(0);
-      const t = torch;
-      torch = null;
-      if (t) {
-        await t.track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
-        t.stream.getTracks().forEach(tr => tr.stop());
-      }
+    async function release() {
+      const oldTrack = track, oldStream = stream;
+      track = stream = null;
+      await oldTrack?.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+      oldStream?.getTracks().forEach(item => item.stop());
     }
-
-    async function getTorch() {
-      const stream = await backCamera();
-      const track = stream.getVideoTracks()[0];
-      await sleep(300); // some phones report capabilities only after the camera warms up
-      const caps = track.getCapabilities?.() || {};
-      return { stream, track, hasTorch: !!caps.torch };
-    }
-
-    async function play(name) {
-      const stopped = stop();
-      const id = run;
-      await stopped;
-      if (id !== run) return;
-      status(card, '');
-      stage.textContent = 'Tap to stop';
-      stage.hidden = false;
-      stage.onclick = stop;
-      stage.classList.toggle('rainbow-cycle', name === 'rainbow');
-      if ($('.use-torch', card).checked) {
-        try {
-          const t = await getTorch();
-          if (id !== run) { t.stream.getTracks().forEach(tr => tr.stop()); return; }
-          if (t.hasTorch) torch = t;
-          else {
-            t.stream.getTracks().forEach(tr => tr.stop());
-            status(card, 'This browser can’t control the flashlight, so the screen does the show.', 'warn');
+    async function stop() { run++; await release(); }
+    async function start(pattern) {
+      const token = ++run;
+      await release();
+      let acquired = null;
+      try {
+        acquired = await backCamera();
+        const nextTrack = acquired.getVideoTracks()[0];
+        await sleep(250);
+        if (token !== run) { acquired.getTracks().forEach(item => item.stop()); return; }
+        if (!nextTrack.getCapabilities?.().torch) throw new Error('Flashlight control is unavailable on this phone.');
+        stream = acquired; track = nextTrack; acquired = null;
+        status(card, pattern === 'sos' ? 'Sending SOS with the flashlight.' : 'Disco pattern is running.', 'ok');
+        while (token === run) {
+          const steps = pattern === 'sos' ? sos : [[true, 100], [false, 130 + Math.random() * 220], [true, 65], [false, 180 + Math.random() * 360]];
+          for (const [on, duration] of steps) {
+            if (token !== run) break;
+            await track.applyConstraints({ advanced: [{ torch: on }] });
+            await sleep(duration);
           }
-        } catch (e) {
-          if (id !== run) return;
-          status(card, 'No camera access, so no flashlight. Screen only.', 'warn');
         }
-      }
-      if (id !== run) return;
-      if (name === 'rainbow') {
-        // Rainbow uses a continuous screen cycle and an optional steady flashlight.
-        await torch?.track.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
-        return;
-      }
-      while (id === run) {
-        for (const [color, on, ms] of patterns[name]()) {
-          if (id !== run) break;
-          stage.style.background = color;
-          torch?.track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
-          if (on && name === 'kuthu') buzz(40);
-          await sleep(ms);
-        }
+      } catch (error) {
+        if (token === run) status(card, error.message || 'Could not control the flashlight. Try a phone with a rear torch.', 'warn');
+        acquired?.getTracks().forEach(item => item.stop());
+        await release();
       }
     }
-
-    card.querySelectorAll('[data-pat]').forEach(b => b.addEventListener('click', () => play(b.dataset.pat)));
-    return stop;
+    card.querySelectorAll('[data-pat]').forEach(button => button.addEventListener('click', () => start(button.dataset.pat)));
+    $('.stop', card).addEventListener('click', async () => { await stop(); status(card, 'Torch off. Camera released.'); });
+    return () => { run++; void release(); };
   },
 });
 
@@ -304,16 +255,17 @@ demo({
 
 demo({
   id: 'tilt', group: 'Crowd games',
-  title: 'Tilt the ball into the hole', api: 'DeviceOrientation beta / gamma',
-  desc: 'Hold the phone flat and tilt it to roll the ball into the hole. Same API as a spirit level app.',
+  title: 'Tilt the ball into the hole', api: 'DeviceOrientationEvent · beta / gamma · Vibration API',
+  desc: 'A five-second countdown gives everyone time to get ready. Tilt the phone to guide the ball into the recessed target; a scored landing pauses, celebrates and vibrates.',
   html: `
-    <div class="tilt-box"><div class="goal"></div><div class="ball"></div></div>
+    <div class="tilt-box"><div class="goal"></div><div class="ball"></div><div class="tilt-countdown" aria-live="polite"></div><div class="confetti-layer" aria-hidden="true"></div></div>
     <p class="big-number">Score: <span class="count">0</span></p>
-    <div class="row"><button class="primary start">Start</button><button class="stop">Stop</button></div>`,
+    <div class="row"><button class="primary start">Start game</button><button class="stop">Stop</button></div>`,
   init(card) {
-    const ball = $('.ball', card), goal = $('.goal', card);
+    const box = $('.tilt-box', card), ball = $('.ball', card), goal = $('.goal', card);
+    const countdown = $('.tilt-countdown', card), confetti = $('.confetti-layer', card);
     const R = 0.05;
-    let off = null, raf, x = 0.5, y = 0.5, vx = 0, vy = 0, ax = 0, ay = 0, gx = 0, gy = 0, score = 0;
+    let off = null, raf, game = 0, x = 0.5, y = 0.5, vx = 0, vy = 0, ax = 0, ay = 0, gx = 0, gy = 0, score = 0, settling = false;
 
     function newGoal() {
       do { gx = 0.12 + Math.random() * 0.76; gy = 0.12 + Math.random() * 0.76; }
@@ -323,6 +275,7 @@ demo({
     }
 
     function frame() {
+      if (settling) return;
       vx = (vx + ax * 0.0012) * 0.97;
       vy = (vy + ay * 0.0012) * 0.97;
       x += vx; y += vy;
@@ -332,21 +285,70 @@ demo({
       if (y > 1 - R) { y = 1 - R; vy = -vy * 0.5; }
       ball.style.left = x * 100 + '%';
       ball.style.top = y * 100 + '%';
-      if (Math.hypot(x - gx, y - gy) < 0.045) {
-        $('.count', card).textContent = ++score;
-        buzz(80);
-        newGoal();
-      }
+      if (Math.hypot(x - gx, y - gy) < 0.065) { void celebrate(game); return; }
       raf = requestAnimationFrame(frame);
     }
 
-    function stop() { off?.(); off = null; cancelAnimationFrame(raf); }
+    function stop() {
+      game++;
+      off?.(); off = null; cancelAnimationFrame(raf); settling = false;
+      countdown.textContent = ''; confetti.replaceChildren();
+      ball.classList.remove('in-hole'); goal.classList.remove('scored');
+    }
+
+    function burst() {
+      confetti.replaceChildren();
+      for (let i = 0; i < 28; i++) {
+        const piece = document.createElement('i');
+        piece.style.setProperty('--angle', `${Math.random() * 360}deg`);
+        piece.style.setProperty('--distance', `${28 + Math.random() * 115}px`);
+        piece.style.setProperty('--spin', `${Math.random() * 540 - 270}deg`);
+        piece.style.setProperty('--delay', `${Math.random() * 90}ms`);
+        piece.dataset.tone = String(i % 4);
+        confetti.append(piece);
+      }
+      setTimeout(() => confetti.replaceChildren(), 950);
+    }
+
+    async function celebrate(token) {
+      if (settling || token !== game) return;
+      settling = true; cancelAnimationFrame(raf);
+      x = gx; y = gy;
+      ball.style.left = `${gx * 100}%`; ball.style.top = `${gy * 100}%`;
+      goal.classList.add('scored'); ball.classList.add('in-hole');
+      status(card, 'In the hole. Hold…', 'ok');
+      await sleep(850);
+      if (token !== game) return;
+      $('.count', card).textContent = ++score;
+      buzz([45, 55, 120]);
+      burst();
+      status(card, 'Nice shot. Score updated.', 'ok');
+      await sleep(950);
+      if (token !== game) return;
+      ball.classList.remove('in-hole'); goal.classList.remove('scored');
+      x = y = 0.5; vx = vy = 0;
+      newGoal(); settling = false;
+      raf = requestAnimationFrame(frame);
+    }
 
     newGoal();
     $('.start', card).addEventListener('click', async () => {
       try {
+        const token = ++game;
+        off?.(); off = null; cancelAnimationFrame(raf); settling = false;
+        countdown.textContent = ''; confetti.replaceChildren();
+        ball.classList.remove('in-hole'); goal.classList.remove('scored');
+        x = y = 0.5; vx = vy = ax = ay = 0;
         await askMotion();
-        stop();
+        for (let seconds = 5; seconds > 0; seconds--) {
+          if (token !== game) return;
+          countdown.textContent = String(seconds);
+          status(card, 'Get ready…');
+          await sleep(1000);
+        }
+        if (token !== game) return;
+        countdown.textContent = 'GO';
+        setTimeout(() => { if (token === game) countdown.textContent = ''; }, 550);
         const seen = expectData(card, 'No tilt data. Open this on a phone.');
         off = listen(window, 'deviceorientation', e => {
           if (e.beta == null) return;
@@ -355,208 +357,62 @@ demo({
           ay = clamp(e.beta / 30, -1, 1);
         });
         frame();
-        status(card, 'Hold the phone flat and tilt.', 'ok');
+        status(card, 'Tilt the phone and guide the ball to the target.', 'ok');
       } catch (e) { fail(card, e); }
     });
-    $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
+    $('.stop', card).addEventListener('click', () => { stop(); status(card, 'Game stopped.'); });
     return stop;
   },
 });
-
-demo({
-  id: 'shake', group: 'Crowd games',
-  title: 'Shake battle: Idli vs Dosa', api: 'DeviceMotion acceleration',
-  desc: 'Pick a side and shake your phone as hard as you can. Each shake is a point for your team.',
-  html: `
-    <div class="teams"><button data-team="idli" aria-pressed="true"> Team Idli</button><button data-team="dosa" aria-pressed="false"> Team Dosa</button></div>
-    <div class="versus"><div>Idli<b class="s-idli">0</b></div><div>Dosa<b class="s-dosa">0</b></div></div>
-    <div class="meter"><i></i></div>
-    <div class="row"><button class="primary start">Start shaking</button><button class="stop">Stop</button></div>`,
-  init(card) {
-    const meter = $('.meter i', card);
-    const score = { idli: 0, dosa: 0 };
-    let team = 'idli', off = null, last = 0;
-
-    card.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
-      team = b.dataset.team;
-      card.querySelectorAll('[data-team]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
-    }));
-
-    function stop() { off?.(); off = null; meter.style.width = '0'; }
-
-    $('.start', card).addEventListener('click', async () => {
-      try {
-        await askMotion('motion');
-        stop();
-        const seen = expectData(card, 'No motion data. Open this on a phone.');
-        off = listen(window, 'devicemotion', e => {
-          let force;
-          const a = e.acceleration;
-          if (a && a.x != null) force = Math.hypot(a.x, a.y, a.z);
-          else {
-            const g = e.accelerationIncludingGravity;
-            if (!g || g.x == null) return;
-            force = Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
-          }
-          seen.got = true;
-          meter.style.width = clamp(force / 30, 0, 1) * 100 + '%';
-          const now = performance.now();
-          if (force > 14 && now - last > 160) {
-            last = now;
-            $('.s-' + team, card).textContent = ++score[team];
-            buzz(12);
-          }
-        });
-        status(card, 'Shake it!', 'ok');
-      } catch (e) { fail(card, e); }
-    });
-    $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
-    return stop;
-  },
-});
-
-demo({
-  id: 'compass', group: 'Crowd games',
-  title: 'Point to Marina Beach', api: 'Geolocation · deviceorientationabsolute · webkitCompassHeading',
-  desc: 'The arrow points to Marina Beach from wherever you are. Turn around until the ring glows green.',
-  html: `
-    <div class="compass">
-      <span class="n">your phone's top</span>
-      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10 L62 55 L50 48 L38 55 Z" fill="#ff9f0a"/><circle cx="50" cy="50" r="4" fill="#f2f2f7"/></svg>
-    </div>
-    <dl class="readout"><dt>Distance</dt><dd class="dist">–</dd><dt>Beach bearing</dt><dd class="bear">–</dd><dt>You face</dt><dd class="head">–</dd></dl>
-    <div class="row"><button class="primary start">Find the beach</button><button class="stop">Stop</button></div>`,
-  init(card) {
-    const MARINA = { lat: 13.0500, lon: 80.2824 };
-    const arrow = $('svg', card), ring = $('.compass', card);
-    let bearing = null, heading = null, geoId = null, offs = [], wasOnTarget = false;
-    const rad = d => d * Math.PI / 180;
-    const deg = r => r * 180 / Math.PI;
-    const dirName = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8];
-
-    function bearingTo(lat1, lon1, lat2, lon2) {
-      const y = Math.sin(rad(lon2 - lon1)) * Math.cos(rad(lat2));
-      const x = Math.cos(rad(lat1)) * Math.sin(rad(lat2)) - Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(rad(lon2 - lon1));
-      return (deg(Math.atan2(y, x)) + 360) % 360;
-    }
-    function km(lat1, lon1, lat2, lon2) {
-      const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
-      return 6371 * 2 * Math.asin(Math.sqrt(a));
-    }
-
-    function draw() {
-      if (bearing == null) return;
-      const rel = heading == null ? bearing : bearing - heading;
-      arrow.style.transform = `rotate(${rel}deg)`;
-      const off = Math.abs(((rel % 360) + 540) % 360 - 180);
-      const onTarget = heading != null && off < 12;
-      ring.classList.toggle('on-target', onTarget);
-      if (onTarget && !wasOnTarget) buzz(120);
-      wasOnTarget = onTarget;
-    }
-
-    function setHeading(h) {
-      heading = (h + (screen.orientation?.angle || 0) + 360) % 360;
-      $('.head', card).textContent = `${Math.round(heading)}° ${dirName(heading)}`;
-      draw();
-    }
-
-    function stop() {
-      if (geoId != null) navigator.geolocation.clearWatch(geoId);
-      geoId = null;
-      offs.forEach(f => f());
-      offs = [];
-    }
-
-    $('.start', card).addEventListener('click', async () => {
-      try {
-        await askMotion();
-        stop();
-        status(card, 'Finding you…');
-        // Browsers expose compass heading through different event fields.
-        offs.push(listen(window, 'deviceorientationabsolute', e => { if (e.alpha != null) setHeading(360 - e.alpha); }));
-        offs.push(listen(window, 'deviceorientation', e => { if (e.webkitCompassHeading != null) setHeading(e.webkitCompassHeading); }));
-        geoId = navigator.geolocation.watchPosition(pos => {
-          const { latitude, longitude } = pos.coords;
-          bearing = bearingTo(latitude, longitude, MARINA.lat, MARINA.lon);
-          const d = km(latitude, longitude, MARINA.lat, MARINA.lon);
-          $('.dist', card).textContent = d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`;
-          $('.bear', card).textContent = `${Math.round(bearing)}° ${dirName(bearing)}`;
-          status(card, heading == null
-            ? 'No compass on this device. Face north and the arrow is right.'
-            : 'Turn until the ring glows green.', heading == null ? 'warn' : 'ok');
-          draw();
-        }, err => fail(card, err), { enableHighAccuracy: true });
-      } catch (e) { fail(card, e); }
-    });
-    $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
-    return stop;
-  },
-});
-
-// =====================================================================
-// API TOUR
-// =====================================================================
 
 demo({
   id: 'vibrate', group: 'API tour',
-  title: 'Vibration & haptics', api: 'navigator.vibrate',
-  desc: 'Use a short vibration as feedback when the browser exposes it; keep visual and audible feedback clear too.',
+  title: 'Vibration & haptics', api: 'Vibration API · navigator.vibrate(pattern)',
+  desc: 'Compare clear interaction patterns: a tap, a confirmation, an error and a success pulse. Support varies by device; pair haptics with a visible state.',
   html: `
     <div class="grid2">
-      <button data-p="tap"> Tap</button>
-      <button data-p="heart"> Heartbeat</button>
-      <button data-p="sos"> SOS</button>
-      <button data-p="entry"> Thalaivar entry</button>
+      <button data-p="tap">Tap</button>
+      <button data-p="confirm">Confirm</button>
+      <button data-p="error">Error</button>
+      <button data-p="success">Success</button>
     </div>
-    <div class="hold-pad">Press and hold to vibrate where supported</div>`,
+    <p class="hint haptic-result" aria-live="polite">Choose a pattern to feel the difference.</p>`,
   init(card) {
     const patterns = {
-      tap: 15,
-      heart: [80, 100, 80, 600, 80, 100, 80],
-      sos: [100, 100, 100, 100, 100, 300, 300, 100, 300, 100, 300, 300, 100, 100, 100, 100, 100],
-      entry: [40, 60, 40, 60, 40, 60, 40, 300, 600, 200, 1200],
+      tap: [18],
+      confirm: [24, 55, 36],
+      error: [70, 55, 70, 55, 70],
+      success: [30, 50, 30, 50, 100],
     };
     if (!hasVibrate) status(card, 'This browser has no Vibration API. The pattern buttons still demonstrate the interaction.', 'warn');
-    card.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => buzz(patterns[b.dataset.p])));
-
-    const pad = $('.hold-pad', card);
-    const start = e => {
-      e.preventDefault();
-      pad.classList.add('active');
-      navigator.vibrate?.(10000);
-    };
-    const end = () => {
-      pad.classList.remove('active');
+    card.querySelectorAll('[data-p]').forEach(button => button.addEventListener('click', () => {
+      navigator.vibrate?.(patterns[button.dataset.p]);
+      $('.haptic-result', card).textContent = `${button.textContent.trim()} pattern${hasVibrate ? ' played' : ' selected'} · ${patterns[button.dataset.p].join(' / ')} ms`;
+      status(card, hasVibrate ? 'Pattern sent to the device.' : 'This device does not expose browser vibration.', hasVibrate ? 'ok' : 'warn');
+    }));
+    return () => {
       navigator.vibrate?.(0);
     };
-    pad.addEventListener('pointerdown', start);
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => pad.addEventListener(t, end));
-    return end;
   },
 });
 
 demo({
   id: 'nfc', group: 'API tour',
-  title: 'Read & write NFC tags', api: 'Web NFC (NDEFReader)',
-  desc: 'Read an NDEF sticker or tag, then write this page’s link onto a writable sticker. Payment and transit cards often protect their data and do not expose NDEF records to a browser.',
+  title: 'Read an NFC tag', api: 'Web NFC · NDEFReader.scan()',
+  desc: 'Read the NDEF records from a nearby tag. Payment and transit credentials often keep their contents protected from web pages.',
   html: `
     <div class="row"><button class="primary scan">Scan a tag</button></div>
     <p class="hint nfc-note">For a reliable demo, use an NDEF sticker. A bank or metro card may be detected by the phone but still hide its protected data from web pages.</p>
-    <input class="nfc-text" aria-label="Text to write">
-    <div class="row"><button class="write">Write to a tag</button><button class="stop">Stop</button></div>
+    <div class="row"><button class="stop">Stop scanning</button></div>
     <ul class="log"></ul>`,
   init(card) {
     if (!('NDEFReader' in window)) {
       $('.scan', card).disabled = true;
-      $('.write', card).disabled = true;
       $('.stop', card).disabled = true;
       status(card, 'Web NFC is unavailable in this browser. Use Chrome on an NFC-enabled Android phone with an NDEF sticker.', 'warn');
       return;
     }
     const log = $('.log', card);
-    const text = $('.nfc-text', card);
-    text.value = publicDemoUrl('nfc');
     let ctrl = null;
 
     const decode = rec => {
@@ -599,18 +455,6 @@ demo({
       }
     });
 
-    $('.write', card).addEventListener('click', async () => {
-      try {
-        stop();
-        ctrl = new AbortController();
-        const value = text.value.trim();
-        const message = isUrl(value) ? { records: [{ recordType: 'url', data: value }] } : value;
-        status(card, 'Hold a writable tag to the back of your phone…');
-        await new NDEFReader().write(message, { signal: ctrl.signal });
-        buzz([60, 60, 60]);
-        status(card, 'Written! Tap the tag again to test it.', 'ok');
-      } catch (e) { if (e.name !== 'AbortError') fail(card, e); }
-    });
     $('.stop', card).addEventListener('click', () => { stop(); status(card, 'Stopped.'); });
     return stop;
   },
@@ -689,90 +533,6 @@ demo({
 });
 
 demo({
-  id: 'otp', group: 'API tour',
-  title: 'Auto-read SMS OTP', api: 'WebOTP (OTPCredential)',
-  desc: 'Where the browser supports WebOTP, it can suggest a matching SMS code. Other browsers can use the one-time-code keyboard suggestion.',
-  html: `
-    <input class="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="OTP lands here" aria-label="One-time code">
-    <p class="hint">Send this exact SMS to this phone (the last line must match this site):</p>
-    <pre class="sms"></pre>
-    <div class="row"><button class="primary listen">Wait for SMS</button><button class="stop">Stop</button></div>`,
-  init(card) {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    $('.sms', card).textContent = `Your Phone Superpowers code is ${code}\n\n@${location.host} #${code}`;
-    let ctrl = null;
-    function stop() { ctrl?.abort(); ctrl = null; }
-    if (!('OTPCredential' in window)) {
-      status(card, 'WebOTP is unavailable here. The user can still enter the code or use a keyboard suggestion.', 'warn');
-      $('.listen', card).disabled = true;
-    }
-    $('.listen', card).addEventListener('click', async () => {
-      try {
-        stop();
-        ctrl = new AbortController();
-        status(card, 'Waiting for the SMS…');
-        const otp = await navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ctrl.signal });
-        $('.otp', card).value = otp.code;
-        buzz([40, 40, 40]);
-        status(card, otp.code === code ? 'Got it, and it matches! ' : 'Got a code from the SMS.', 'ok');
-      } catch (e) { if (e.name !== 'AbortError') fail(card, e); }
-    });
-    $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
-    return stop;
-  },
-});
-
-demo({
-  id: 'speech', group: 'API tour',
-  title: 'Voice commands (Tamil too)', api: 'Web Speech API (SpeechRecognition)',
-  desc: 'Say a colour and the box changes to it. Try “sivappu”, “neelam”, “pachai” or “manjal” in Tamil mode.',
-  html: `
-    <select class="lang" aria-label="Language">
-      <option value="en-IN">English (India)</option>
-      <option value="ta-IN">தமிழ் (Tamil)</option>
-      <option value="hi-IN">हिन्दी (Hindi)</option>
-    </select>
-    <div class="speech-out" aria-live="polite">Say “red”, “blue”, “green” or “yellow”…</div>
-    <div class="row"><button class="primary start"> Listen</button><button class="stop">Stop</button></div>`,
-  init(card) {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { status(card, 'Speech recognition isn’t available in this browser.', 'err'); return; }
-    const out = $('.speech-out', card);
-    const colours = {
-      red: '#ff3b30', blue: '#0a84ff', green: '#30d158', yellow: '#ffd60a', pink: '#ff375f', purple: '#bf5af2', orange: '#ff9f0a',
-      sivappu: '#ff3b30', neelam: '#0a84ff', pachai: '#30d158', manjal: '#ffd60a',
-      'சிவப்பு': '#ff3b30', 'நீலம்': '#0a84ff', 'பச்சை': '#30d158', 'மஞ்சள்': '#ffd60a',
-      'लाल': '#ff3b30', 'नीला': '#0a84ff', 'हरा': '#30d158', 'पीला': '#ffd60a',
-    };
-    let rec = null;
-    function stop() { rec?.abort(); rec = null; }
-
-    $('.start', card).addEventListener('click', () => {
-      stop();
-      rec = new SR();
-      rec.lang = $('.lang', card).value;
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.onresult = e => {
-        const text = Array.from(e.results, r => r[0].transcript).join(' ');
-        out.textContent = text;
-        const words = text.toLowerCase().split(/\s+/);
-        for (let i = words.length - 1; i >= 0; i--) {
-          const c = colours[words[i]];
-          if (c) { out.style.background = c; out.style.color = '#000'; break; }
-        }
-      };
-      rec.onerror = e => fail(card, new Error(`Speech error: ${e.error}`));
-      rec.onend = () => { if (rec) status(card, 'Stopped listening.'); };
-      rec.start();
-      status(card, 'Listening…', 'ok');
-    });
-    $('.stop', card).addEventListener('click', () => { stop(); status(card, ''); });
-    return stop;
-  },
-});
-
-demo({
   id: 'share', group: 'API tour',
   title: 'Native share sheet (with files)', api: 'navigator.share · canShare({ files })',
   desc: 'Share a link or sticker with the phone’s share sheet. On browsers without Web Share, copy the link instead.',
@@ -832,54 +592,6 @@ demo({
         else status(card, 'This browser can share links but not files.', 'warn');
       } catch (e) { ignoreCancel(e); }
     });
-  },
-});
-
-demo({
-  id: 'wakelock', group: 'API tour',
-  title: 'Keep the screen on', api: 'Screen Wake Lock',
-  desc: 'Stops the screen dimming. This is how recipe sites and boarding passes stay on.',
-  html: `<p class="big-number awake">Screen can sleep</p><div class="row"><button class="primary toggle">Keep awake</button></div>`,
-  init(card) {
-    if (!('wakeLock' in navigator)) { status(card, 'Wake Lock isn’t available in this browser.', 'err'); return; }
-    const label = $('.awake', card), btn = $('.toggle', card);
-    let lock = null, want = false, since = 0, timer;
-
-    const render = () => {
-      if (!lock) { label.textContent = 'Screen can sleep'; return; }
-      const s = Math.floor((Date.now() - since) / 1000);
-      label.textContent = `Awake for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    };
-    async function acquire() {
-      lock = await navigator.wakeLock.request('screen');
-      lock.addEventListener('release', () => { lock = null; render(); });
-      render();
-    }
-    async function stop() {
-      want = false;
-      clearInterval(timer);
-      await lock?.release();
-      lock = null;
-      btn.textContent = 'Keep awake';
-      render();
-    }
-
-    // The lock is dropped when you leave the tab, so take it again on return.
-    document.addEventListener('visibilitychange', () => {
-      if (want && !lock && document.visibilityState === 'visible') acquire().catch(e => fail(card, e));
-    });
-    btn.addEventListener('click', async () => {
-      if (want) return stop();
-      try {
-        want = true;
-        since = Date.now();
-        await acquire();
-        timer = setInterval(render, 1000);
-        btn.textContent = 'Let it sleep';
-        status(card, 'Put the phone down and watch. It won’t dim.', 'ok');
-      } catch (e) { want = false; fail(card, e); }
-    });
-    return stop;
   },
 });
 
@@ -1072,60 +784,6 @@ demo({
 });
 
 demo({
-  id: 'orientation', group: 'API tour',
-  title: 'Fullscreen + lock to landscape', api: 'Fullscreen API · screen.orientation.lock()',
-  desc: 'Game mode: go fullscreen and lock the screen sideways so rotating the phone does nothing.',
-  html: `<p class="big-number ori">–</p><div class="grid2"><button class="primary land">Landscape</button><button class="port">Portrait</button></div><div class="row"><button class="exit">Exit fullscreen</button></div>`,
-  init(card) {
-    const show = () => {
-      const o = screen.orientation;
-      $('.ori', card).textContent = o ? `${o.type} (${o.angle}°)` : `${window.innerWidth > window.innerHeight ? 'landscape' : 'portrait'}`;
-    };
-    show();
-    screen.orientation?.addEventListener('change', show);
-    window.addEventListener('resize', show);
-
-    async function lock(type) {
-      try {
-        if (!document.documentElement.requestFullscreen) throw new Error('This browser cannot enter fullscreen from this page.');
-        if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        await screen.orientation.lock(type);
-        status(card, `Locked to ${type}. Try rotating the phone.`, 'ok');
-      } catch (e) { fail(card, e); }
-    }
-    $('.land', card).addEventListener('click', () => lock('landscape'));
-    $('.port', card).addEventListener('click', () => lock('portrait'));
-    const exit = async () => {
-      screen.orientation?.unlock?.();
-      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      status(card, '');
-    };
-    $('.exit', card).addEventListener('click', exit);
-    return exit;
-  },
-});
-
-demo({
-  id: 'fold', group: 'API tour',
-  title: 'Foldable phone posture', api: 'Device Posture API · Viewport Segments API',
-  desc: 'On a Galaxy Fold or Flip, Pixel Fold or similar, the page knows when you half-fold the phone and where the hinge is, so it can lay out around it.',
-  html: `<dl class="readout"><dt>Posture</dt><dd class="posture">–</dd><dt>Screen segments</dt><dd class="segs">–</dd></dl><p class="big-number fold-msg"></p>`,
-  init(card) {
-    const show = () => {
-      const posture = navigator.devicePosture?.type;
-      const segs = window.viewport?.segments;
-      $('.posture', card).textContent = posture ?? 'not supported';
-      $('.segs', card).textContent = segs ? `${segs.length} ${segs.length > 1 ? '(hinge detected!)' : ''}` : 'not supported';
-      $('.fold-msg', card).textContent = posture === 'folded' ? 'Half-folded. Laptop mode.' : posture === 'continuous' ? 'Flat. Try folding it halfway.' : '';
-    };
-    show();
-    navigator.devicePosture?.addEventListener('change', () => { show(); buzz(60); });
-    window.addEventListener('resize', show);
-    if (!navigator.devicePosture) status(card, 'Try this on a foldable running Chrome.', 'warn');
-  },
-});
-
-demo({
   id: 'ar', group: 'API tour',
   title: 'Put a 3D model in the room', api: 'WebXR / Scene Viewer / Quick Look via <model-viewer>',
   desc: 'Place a life-size astronaut on the stage floor. Load the model, then tap the AR button in the corner.',
@@ -1303,25 +961,24 @@ demo({
 
 // ---------- guided, chapter-aligned gallery ----------
 const demoChapters = [
-  { title: 'Sense & motion', ids: ['wand', 'tilt', 'shake', 'compass', 'sensors'] },
+  { title: 'Sense & motion', ids: ['wand', 'tilt', 'sensors'] },
   { title: 'Capture & create', ids: ['light-show', 'balloon', 'barcode'] },
   { title: 'Connect nearby', ids: ['nfc', 'bluetooth', 'contacts'] },
-  { title: 'Respond naturally', ids: ['share', 'wakelock', 'otp', 'vibrate', 'speech'] },
-  { title: 'Adapt the experience', ids: ['ar-space', 'touch', 'device', 'orientation', 'fold', 'ar'] },
+  { title: 'Respond naturally', ids: ['share', 'vibrate'] },
+  { title: 'Hardware & depth', ids: ['device', 'touch', 'ar', 'ar-space'] },
 ];
 const iconNames = {
-  wand: 'move-up-right', tilt: 'move-3d', shake: 'activity', compass: 'compass', sensors: 'gauge',
+  wand: 'move-up-right', tilt: 'move-3d', sensors: 'gauge',
   'light-show': 'flashlight', balloon: 'audio-lines', barcode: 'scan-line', nfc: 'radio',
-  bluetooth: 'bluetooth', contacts: 'contact-round', share: 'share-2', wakelock: 'sun', otp: 'message-square-code',
-  vibrate: 'vibrate', speech: 'mic', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left',
+  bluetooth: 'bluetooth', contacts: 'contact-round', share: 'share-2',
+  vibrate: 'vibrate', touch: 'pointer', device: 'battery',
   ar: 'box', 'ar-space': 'orbit',
 };
 const iconSvg = (name) => `<i class="demo-icon" data-lucide="${name}" aria-hidden="true"></i>`;
 const actionIcons = {
-  wand: 'move-up-right', balloon: 'mic', tilt: 'move-3d', shake: 'activity', compass: 'compass',
+  wand: 'move-up-right', balloon: 'mic', tilt: 'move-3d',
   'light-show': 'flashlight', vibrate: 'vibrate', nfc: 'radio', barcode: 'scan-line', contacts: 'contact-round',
-  otp: 'message-square-code', speech: 'mic', share: 'share-2', wakelock: 'sun', bluetooth: 'bluetooth',
-  sensors: 'gauge', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left', ar: 'box', 'ar-space': 'orbit',
+  share: 'share-2', bluetooth: 'bluetooth', sensors: 'gauge', touch: 'pointer', device: 'battery', ar: 'box', 'ar-space': 'orbit',
 };
 function addActionIcons(card, id) {
   const add = (button, name) => {
@@ -1329,9 +986,8 @@ function addActionIcons(card, id) {
     const icon = document.createElement('i'); icon.dataset.lucide = name; icon.setAttribute('aria-hidden', 'true');
     button.prepend(icon); button.classList.add('icon-action');
   };
-  card.querySelectorAll('[data-pat]').forEach(button => add(button, ({ strobe: 'flashlight', rainbow: 'palette', sos: 'radio', kuthu: 'music-2' })[button.dataset.pat]));
-  card.querySelectorAll('[data-team]').forEach(button => add(button, button.dataset.team === 'idli' ? 'circle' : 'circle-dot'));
-  card.querySelectorAll('[data-p]').forEach(button => add(button, ({ tap: 'hand', heart: 'heart-pulse', sos: 'radio', entry: 'volume-2' })[button.dataset.p]));
+  card.querySelectorAll('[data-pat]').forEach(button => add(button, ({ sos: 'radio', disco: 'sparkles' })[button.dataset.pat]));
+  card.querySelectorAll('[data-p]').forEach(button => add(button, ({ tap: 'hand', confirm: 'circle-check', error: 'circle-alert', success: 'badge-check' })[button.dataset.p]));
   card.querySelectorAll('.start, .load, .enter-ar').forEach(button => add(button, button.classList.contains('enter-ar') ? 'orbit' : button.classList.contains('load') ? 'box' : actionIcons[id] || 'play'));
   card.querySelectorAll('.stop').forEach(button => add(button, 'square'));
 }

@@ -4,7 +4,7 @@ A contour drawn on the cover phone becomes a chapter rule. The five rules fold i
 
 ## Visual review
 
-The 16-slide Chrome review at 1280 × 720 shows a consistent separation between the presenter’s message and the projected artifact. The left side carries the headline. The right side carries the phone, agenda, code or QR. The last four slides shift to a centered diagram and then a closing QR. A traveling line can connect these compositions without moving the audience’s reading surface. Protect the NFC device requirement on slide 7, the long WebXR code on slide 11, and the direct links on every checkpoint.
+The current 36-slide deck at 1280 × 720 follows a repeating story beat: explain one capability with a short highlighted code example, then invite the audience into the matching phone demo. Its five chapters are Sense & motion, Capture & create, Connect nearby, Respond naturally, and Hardware & depth. The final hardware sequence moves from device hints and touch to a 3D model viewer, then ends with the flying 3D objects / WebXR AR demo. Each QR checkpoint links directly to the corresponding demo.
 
 The current implementation already has five keyed screen paths, measurable agenda rules, a shared SVG overlay, a small reusable spark pool and cancellable navigation. Its cover settles after a single highlight. Its agenda-to-Sense transition gathers one rule to the kicker. Checkpoints crossfade, interchapter markers can occupy the same coordinates, and the ending dissolves. Extend the existing renderer so each handoff follows the object people were just looking at.
 
