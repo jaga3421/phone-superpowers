@@ -48,6 +48,8 @@ body { font: 24px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI"
 .controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; color: #d5d9e3; background: transparent; cursor: pointer; font: 20px/1 system-ui, sans-serif; }
 .controls button:hover { background: #20222d; }
 .controls button[aria-disabled="true"] { color: #666c7d; cursor: default; }
+.controls .nav-key { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: #d5d9e3; font: 20px/1 system-ui, sans-serif; user-select: none; }
+.controls .nav-key[aria-disabled="true"] { color: #666c7d; }
 .controls #sound { gap: 7px; padding-inline: 10px; font-size: 12px; color: #abb1c0; }
 .controls #sound[aria-pressed="true"] { color: var(--cyan); }
 .sound-icon { font-size: 20px; }

@@ -969,7 +969,8 @@ function go(index, dir = Math.sign(index - current) || 1, step, entry = false) {
   const focus = document.activeElement;
   if ((from !== to && previousSlide.contains(focus)) ||
       (reversingBuild && Number(focus?.closest('[data-step]')?.dataset.step) > nextStep)) {
-    (dir < 0 ? previousButton : nextButton).focus({ preventScroll: true });
+    nextSlide.setAttribute('tabindex', '-1');
+    nextSlide.focus({ preventScroll: true });
   }
   current = to;
   currentStep = nextStep;
@@ -999,47 +1000,21 @@ function previous() {
   else if (current > 0) go(current - 1, -1);
 }
 
-previousButton.addEventListener('click', previous);
-nextButton.addEventListener('click', next);
-const interactive = 'a,button,input,textarea,select,summary,[contenteditable]:not([contenteditable="false"])';
+const editable = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])';
 
 window.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.target.closest?.(interactive)) return;
+  if (event.target.closest?.(editable)) return;
   switch (event.key) {
-    case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter':
+    case 'ArrowRight': case ' ':
       event.preventDefault(); next(); break;
-    case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+    case 'ArrowLeft':
       event.preventDefault(); previous(); break;
-    case 'Home': event.preventDefault(); go(0); break;
-    case 'End': event.preventDefault(); go(slides.length - 1); break;
     case 'f': case 'F':
       event.preventDefault();
       if (document.fullscreenElement) document.exitFullscreen?.();
       else document.documentElement.requestFullscreen?.();
       break;
-  }
-});
-
-document.addEventListener('click', event => {
-  if (event.target.closest(interactive + ',pre,code,.chapter-code,.qr-frame,.top-hud,.bottom-hud') || !getSelection().isCollapsed) return;
-  if (event.clientX < window.innerWidth / 3) previous(); else next();
-});
-
-let touchStart = null;
-document.addEventListener('touchstart', event => {
-  touchStart = null;
-  if (event.target.closest(interactive + ',pre,code') || event.touches.length !== 1) return;
-  if (event.touches.length) touchStart = [event.touches[0].clientX, event.touches[0].clientY];
-}, { passive: true });
-document.addEventListener('touchend', event => {
-  if (!touchStart || !event.changedTouches.length) return;
-  const dx = event.changedTouches[0].clientX - touchStart[0];
-  const dy = event.changedTouches[0].clientY - touchStart[1];
-  touchStart = null;
-  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
-    event.preventDefault();
-    dx < 0 ? next() : previous();
   }
 });
 

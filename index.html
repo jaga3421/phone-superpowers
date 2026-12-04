@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b18">
   <title>Phone Superpowers</title>
   <meta name="description" content="A visual tour of mobile experiences built with browser APIs.">
-  <link rel="stylesheet" href="deck.css?v=demo-story-2">
+  <link rel="stylesheet" href="deck.css?v=keyboard-navigation-1">
 </head>
 <body>
 <div class="stage-backdrop" aria-hidden="true"></div>
@@ -126,13 +126,13 @@ npx cap sync</code></pre>
   <div class="progress" aria-hidden="true"><i id="progress"></i></div>
   <div class="controls">
     <button id="sound" type="button" aria-label="Transition sound" title="Transition sound" aria-pressed="false"><i data-lucide="volume-2" aria-hidden="true"></i></button>
-    <button id="prev" type="button" aria-label="Previous" title="Previous">←</button>
-    <button id="next" type="button" aria-label="Next" title="Next">→</button>
+    <span id="prev" class="nav-key" aria-hidden="true" title="Left Arrow · previous">←</span>
+    <span id="next" class="nav-key" aria-hidden="true" title="Right Arrow or Space · next">→</span>
   </div>
 </footer>
 <div id="slide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <script id="deck-icons" defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-<script src="deck-slides.js?v=demo-story-2"></script>
-<script src="deck.js?v=demo-story-2"></script>
+<script src="deck-slides.js?v=keyboard-navigation-1"></script>
+<script src="deck.js?v=keyboard-navigation-1"></script>
 </body>
 </html>

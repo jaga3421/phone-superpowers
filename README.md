@@ -4,7 +4,7 @@
 
 By Jagadeesh Jayachandran, Lead Developer at Turing, for Chennai Web Engineering.
 
-- **Slides:** https://jaga3421.github.io/phone-superpowers/ (arrow keys or swipe, `F` for fullscreen)
+- **Slides:** https://jaga3421.github.io/phone-superpowers/ (Left Arrow: previous; Right Arrow or Space: next; `F`: fullscreen)
 - **Demos:** https://jaga3421.github.io/phone-superpowers/demo/
 
 Open the demos on your phone and move through one focused experience at a time. Each code spotlight highlights the API call behind that demo. API availability depends on the browser, device, secure context and permissions, so feature-detect and try the actual target devices.
