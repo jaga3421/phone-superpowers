@@ -16,7 +16,7 @@
 </header>
 <div class="viewport"><main class="deck" id="deck">
 
-  <section class="slide cover" data-label="Title">
+  <section data-scene="cover" class="slide cover" data-label="Title">
     <div class="cover-copy">
       <p class="kicker">Chennai Web Engineering</p>
       <h1>Build mobile<br>moments<br><em>for the web.</em></h1>
@@ -27,13 +27,11 @@
       <div class="phone-hero">
         <div class="phone-screen">
           <canvas id="screen-art" width="544" height="1088"></canvas>
-          <svg class="screen-traces" viewBox="0 0 272 544" preserveAspectRatio="none" aria-hidden="true">
-            <path class="screen-strand" data-chapter="sense"></path>
-            <path class="screen-strand" data-chapter="capture"></path>
-            <path class="screen-strand" data-chapter="connect"></path>
-            <path class="screen-strand" data-chapter="respond"></path>
-            <path class="screen-strand" data-chapter="adapt"></path>
-          </svg>
+          <div class="contour-layer" data-chapter="sense"><svg class="screen-traces" viewBox="0 0 272 544" preserveAspectRatio="none" aria-hidden="true"><path class="screen-strand"></path></svg><i class="contour-tip"></i></div>
+          <div class="contour-layer" data-chapter="capture"><svg class="screen-traces" viewBox="0 0 272 544" preserveAspectRatio="none" aria-hidden="true"><path class="screen-strand"></path></svg><i class="contour-tip"></i></div>
+          <div class="contour-layer" data-chapter="connect"><svg class="screen-traces" viewBox="0 0 272 544" preserveAspectRatio="none" aria-hidden="true"><path class="screen-strand"></path></svg><i class="contour-tip"></i></div>
+          <div class="contour-layer" data-chapter="respond"><svg class="screen-traces" viewBox="0 0 272 544" preserveAspectRatio="none" aria-hidden="true"><path class="screen-strand"></path></svg><i class="contour-tip"></i></div>
+          <div class="contour-layer" data-chapter="adapt"><svg class="screen-traces" viewBox="0 0 272 544" preserveAspectRatio="none" aria-hidden="true"><path class="screen-strand"></path></svg><i class="contour-tip"></i></div>
           <i class="glass-reflection"></i>
         </div>
         <i class="phone-speaker"></i>
@@ -41,7 +39,7 @@
     </div>
   </section>
 
-  <section class="slide story-slide" data-label="The idea">
+  <section data-scene="agenda" class="slide story-slide" data-label="The idea">
     <div class="story-copy">
       <p class="kicker">The idea</p>
       <h2>The browser can<br><em>reach the device.</em></h2>
@@ -56,13 +54,14 @@
     </ol>
   </section>
 
-  <section class="slide capability-slide sense-slide" data-chapter="sense" data-label="Sense and motion">
+  <section data-scene="sense" class="slide capability-slide sense-slide" data-chapter="sense" data-label="Sense and motion">
     <div class="chapter-copy">
       <p class="kicker"><i class="flick-mark" data-motion-marker aria-hidden="true"></i>01 · Sense &amp; motion</p>
       <h2>A flick becomes<br><em>a spell.</em></h2>
       <p class="lead">The gyroscope measures how fast the phone turns. A quick flick crosses the threshold and casts the spell.</p>
     </div>
     <div class="chapter-code">
+      <svg class="scene-motif motif-sense" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M6 30 Q20 30 31 18 T66 5"/><path data-stroke="1" d="M42 11 Q52 6 59 7"/></svg>
       <p class="sample-title">DeviceMotion <span>rotation rate · degrees/second</span></p>
       <pre><code><span class="kw">function</span> onMotion(event) {
   <span class="kw">const</span> r = event.rotationRate;
@@ -81,7 +80,7 @@ addEventListener(
     </div>
   </section>
 
-  <section class="slide demo-slide wand-checkpoint" data-chapter="sense" data-label="Try Magic wand duel" data-demo-target="wand">
+  <section data-scene="wand" class="slide demo-slide wand-checkpoint" data-chapter="sense" data-label="Try Magic wand duel" data-demo-target="wand">
     <div class="demo-copy">
       <p class="kicker"><i class="flick-mark" data-motion-marker aria-hidden="true"></i>01 · Sense &amp; motion</p>
       <h2>Try <em>Magic wand duel.</em></h2>
@@ -92,16 +91,17 @@ addEventListener(
         <a href="https://jaga3421.github.io/phone-superpowers/demo/#compass">Marina Beach compass</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#sensors">Raw sensor feed</a>
       </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to open Magic wand duel</span></div>
+    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-wand" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M6 29 Q23 29 36 16 T70 4"/><path data-stroke="1" d="M43 13 L52 8"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open Magic wand duel</span></div>
   </section>
 
-  <section class="slide capability-slide capture-slide" data-chapter="capture" data-label="Capture and create">
+  <section data-scene="capture" class="slide capability-slide capture-slide" data-chapter="capture" data-label="Capture and create">
     <div class="chapter-copy">
       <p class="kicker"><i class="lens-mark" data-motion-marker aria-hidden="true"></i>02 · Capture &amp; create</p>
       <h2>Turn the camera<br><em>into a light.</em></h2>
       <p class="lead">Once the camera is open, its video track can switch on the phone’s flashlight. The screen can light up too.</p>
     </div>
     <div class="chapter-code">
+      <svg class="scene-motif motif-capture" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M20 18 A18 15 0 1 1 56 18 A18 15 0 1 1 20 18"/><path data-stroke="1" d="M29 18 A9 8 0 1 1 47 18 A9 8 0 1 1 29 18"/></svg>
       <p class="sample-title">Camera torch <span>video track constraints</span></p>
       <pre><code><span class="kw">const</span> [track] =
   stream.getVideoTracks();
@@ -119,7 +119,7 @@ addEventListener(
     </div>
   </section>
 
-  <section class="slide demo-slide light-checkpoint" data-chapter="capture" data-label="Try Audience light show" data-demo-target="light-show">
+  <section data-scene="light" class="slide demo-slide light-checkpoint" data-chapter="capture" data-label="Try Audience light show" data-demo-target="light-show">
     <div class="demo-copy">
       <p class="kicker"><i class="lens-mark" data-motion-marker aria-hidden="true"></i>02 · Capture &amp; create</p>
       <h2>Light up<br><em>the room.</em></h2>
@@ -129,10 +129,10 @@ addEventListener(
         <a href="https://jaga3421.github.io/phone-superpowers/demo/#balloon">Blow up a balloon</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#barcode">Scan a barcode</a>
       </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to open Audience light show</span></div>
+    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-light" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M5 27 Q15 13 31 13 L70 13"/><path data-stroke="1" d="M11 31 Q21 20 34 20 L60 20"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open Audience light show</span></div>
   </section>
 
-  <section class="slide capability-slide nfc-slide" data-chapter="connect" data-label="Connect nearby">
+  <section data-scene="connect" class="slide capability-slide nfc-slide" data-chapter="connect" data-label="Connect nearby">
     <div class="chapter-copy">
       <p class="kicker"><i class="nfc-mark" data-motion-marker aria-hidden="true"></i>03 · Connect nearby</p>
       <h2>Read a<br><em>nearby tag.</em></h2>
@@ -140,6 +140,7 @@ addEventListener(
       <p class="device-note">Requires an NFC-enabled Android phone, a browser with Web NFC, and an NDEF tag.</p>
     </div>
     <div class="chapter-code">
+      <svg class="scene-motif motif-connect" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M20 28 Q21 15 34 12"/><path data-stroke="1" d="M12 30 Q14 8 38 3"/></svg>
       <p class="sample-title">Web NFC <span>reading an NDEF tag</span></p>
       <pre><code>scanButton.onclick = <span class="kw">async</span> () =&gt; {
   <span class="kw">const</span> reader = <span class="kw">new</span> NDEFReader();
@@ -154,7 +155,7 @@ addEventListener(
     </div>
   </section>
 
-  <section class="slide demo-slide nfc-checkpoint" data-chapter="connect" data-label="Try reading an NFC tag" data-demo-target="nfc">
+  <section data-scene="tag" class="slide demo-slide nfc-checkpoint" data-chapter="connect" data-label="Try reading an NFC tag" data-demo-target="nfc">
     <div class="demo-copy">
       <p class="kicker"><i class="nfc-mark" data-motion-marker aria-hidden="true"></i>03 · Connect nearby</p>
       <h2>Scan an <br><em>NFC tag.</em></h2>
@@ -165,10 +166,10 @@ addEventListener(
         <a href="https://jaga3421.github.io/phone-superpowers/demo/#bluetooth">Bluetooth</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#contacts">Contact picker</a>
       </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to open the NFC demo</span></div>
+    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-tag" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M15 28 Q20 16 34 14"/><path data-stroke="1" d="M8 29 Q14 8 38 5"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open the NFC demo</span></div>
   </section>
 
-  <section class="slide capability-slide share-slide" data-chapter="respond" data-label="Respond naturally">
+  <section data-scene="respond" class="slide capability-slide share-slide" data-chapter="respond" data-label="Respond naturally">
     <div class="chapter-copy">
       <p class="kicker"><i class="share-mark" data-motion-marker aria-hidden="true">↗</i>04 · Respond naturally</p>
       <h2>Share<br><em>this page.</em></h2>
@@ -176,6 +177,7 @@ addEventListener(
       <div class="api-tags" aria-label="Other response APIs"><span>Wake Lock</span><span>WebOTP</span><span>Vibration</span></div>
     </div>
     <div class="chapter-code">
+      <svg class="scene-motif motif-respond" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M10 29 Q32 28 48 9 L56 5 M43 5 L56 5 L55 17"/><path data-stroke="1" d="M48 21 L69 21 Q73 21 73 25 L73 30 L45 30"/></svg>
       <p class="sample-title">Web Share <span>share sheet or clipboard</span></p>
       <pre><code><span class="kw">const</span> url = location.href;
 urlField.value = url;
@@ -194,7 +196,7 @@ button.onclick = <span class="kw">async</span> () =&gt; {
     </div>
   </section>
 
-  <section class="slide demo-slide share-checkpoint" data-chapter="respond" data-label="Try the share sheet" data-demo-target="share">
+  <section data-scene="share" class="slide demo-slide share-checkpoint" data-chapter="respond" data-label="Try the share sheet" data-demo-target="share">
     <div class="demo-copy">
       <p class="kicker"><i class="share-mark" data-motion-marker aria-hidden="true">↗</i>04 · Respond naturally</p>
       <h2>Open the<br><em>share sheet.</em></h2>
@@ -205,16 +207,17 @@ button.onclick = <span class="kw">async</span> () =&gt; {
         <a href="https://jaga3421.github.io/phone-superpowers/demo/#vibrate">Haptics</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#speech">Voice commands</a>
       </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to open the share demo</span></div>
+    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-share" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M12 25 L38 25 L44 19 L69 19"/><path data-stroke="1" d="M7 31 L71 31 Q74 31 74 27 L74 17 Q74 14 70 14 L45 14"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to open the share demo</span></div>
   </section>
 
-  <section class="slide capability-slide paint-slide" data-chapter="adapt" data-label="Adapt the experience">
+  <section data-scene="adapt" class="slide capability-slide paint-slide" data-chapter="adapt" data-label="Adapt the experience">
     <div class="chapter-copy">
       <p class="kicker"><i class="stroke-mark" data-motion-marker aria-hidden="true"></i>05 · Adapt the experience</p>
       <h2>Step inside<br><em>the scene.</em></h2>
       <p class="lead">The same web app can enter an immersive headset session when the platform supports it, then fall back to a 3D preview everywhere else.</p>
     </div>
     <div class="chapter-code">
+      <svg class="scene-motif motif-adapt" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M13 12 L48 8 L50 27 L16 31 Z"/><path data-stroke="1" d="M24 6 L59 2 L62 22 L27 26 Z"/><path data-stroke="2" d="M13 12 L24 6 M50 27 L62 22"/></svg>
       <p class="sample-title">WebXR <span>immersive VR session</span></p>
       <pre><code><span class="kw">const</span> session = <span class="api-call">await navigator.xr.requestSession</span>(
   <span class="str">"immersive-vr"</span>, { optionalFeatures: [<span class="str">"local-floor"</span>] }
@@ -228,7 +231,7 @@ session.updateRenderState({
     </div>
   </section>
 
-  <section class="slide demo-slide paint-checkpoint" data-chapter="adapt" data-label="Try immersive VR" data-demo-target="vr">
+  <section data-scene="vr" class="slide demo-slide paint-checkpoint" data-chapter="adapt" data-label="Try immersive VR" data-demo-target="vr">
     <div class="demo-copy">
       <p class="kicker"><i class="stroke-mark" data-motion-marker aria-hidden="true"></i>05 · Adapt the experience</p>
       <h2>Enter the<br><em>3D scene.</em></h2>
@@ -239,10 +242,10 @@ session.updateRenderState({
         <a href="https://jaga3421.github.io/phone-superpowers/demo/#fold">Foldable posture</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#ar">3D &amp; AR</a>
       </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to try immersive VR</span></div>
+    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-vr" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M11 15 L45 10 L48 28 L15 32 Z"/><path data-stroke="1" d="M22 9 L56 4 L59 22 L26 26 Z"/><path data-stroke="2" d="M11 15 L22 9 M48 28 L59 22"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to try immersive VR</span></div>
   </section>
 
-  <section class="slide decision-slide" data-label="Choose the lightest tool">
+  <section data-scene="decision" class="slide decision-slide" data-label="Choose the lightest tool">
     <div class="slide-head"><p class="kicker">The product decides</p><h2>Choose the <em>lightest tool</em> that fits.</h2></div>
     <div class="decision-stage">
       <div class="decision-root">What does the product need?</div>
@@ -257,7 +260,7 @@ session.updateRenderState({
     <p class="decision-punch">Don’t bring a tank to a knife fight.</p>
   </section>
 
-  <section class="slide native-slide" data-label="When to go native" data-steps="2">
+  <section data-scene="native" class="slide native-slide" data-label="When to go native" data-steps="2">
     <div class="slide-head"><p class="kicker">When to go native</p><h2>Test the <em>platform gap.</em></h2></div>
     <div class="native-signals">
       <div class="native-signal" data-step="0"><span>01</span><h3>Background work</h3><p>The recorder must keep capturing audio while the phone is locked.</p></div>
@@ -267,7 +270,7 @@ session.updateRenderState({
     <p class="native-note" data-step="2">Test the requirement on target devices before adding a native stack.</p>
   </section>
 
-  <section class="slide capacitor-slide" data-label="Package for production" data-steps="2">
+  <section data-scene="pipeline" class="slide capacitor-slide" data-label="Package for production" data-steps="2">
     <div class="slide-head"><p class="kicker">Ship the same web app</p><h2>Package it with <em>Capacitor.</em></h2></div>
     <div class="ship-flow">
       <div class="ship-node" data-step="0"><h3>Web app</h3><p>UI and business logic</p></div>
@@ -284,7 +287,7 @@ npx cap sync</code></pre>
     <p class="ship-note" data-step="2">Build the web app, sync it into the native projects, then open them in Xcode or Android Studio.</p>
   </section>
 
-  <section class="slide close-slide" data-label="Questions and full demo gallery">
+  <section data-scene="close" class="slide close-slide" data-label="Questions and full demo gallery">
     <div class="close-copy">
       <p class="kicker">Thank you · Questions?</p>
       <h2>Start with the web.<br><em>Go native for a reason.</em></h2>

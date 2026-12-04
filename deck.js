@@ -7,6 +7,7 @@ const counter = document.getElementById('counter');
 let current = Math.max(0, Math.min(slides.length - 1, (Math.trunc(Number(location.hash.slice(1))) || 1) - 1));
 let currentStep = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const standardMotion = matchMedia('(prefers-reduced-motion: no-preference)');
 const soundButton = document.getElementById('sound');
 const previousButton = document.getElementById('prev');
 const nextButton = document.getElementById('next');
@@ -15,11 +16,10 @@ const overlay = document.querySelector('.motion-overlay');
 const ink = overlay.querySelector('.motion-ink');
 const phone = deck.querySelector('.phone-hero');
 const screen = phone.querySelector('.phone-screen');
-const screenArt = screen.querySelector('.screen-traces');
 const svgNS = 'http://www.w3.org/2000/svg';
 const canDraw = typeof overlay.createSVGPoint === 'function';
 const chapterKeys = ['sense', 'capture', 'connect', 'respond', 'adapt'];
-const sampleCount = 9;
+const sampleCount = 33;
 const strands = new Map();
 let activeRun = null;
 let generation = 0;
@@ -36,7 +36,8 @@ function startTalkTimer() {
   const update = () => {
     const remaining = Math.max(0, timerEndsAt - Date.now());
     const seconds = Math.ceil(remaining / 1000);
-    talkTimer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    if (talkTimer.textContent !== time) talkTimer.textContent = time;
     if (!remaining) { clearInterval(timerInterval); timerInterval = 0; }
   };
   update();
@@ -82,7 +83,7 @@ function mute() {
 
 soundButton.addEventListener('click', async () => {
   if (soundEnabled) { mute(); return; }
-  if (reducedMotion.matches) return;
+  if (reducedMotion.matches || !standardMotion.matches) return;
   try {
     audioContext ??= new AudioContext();
     soundEnabled = true;
@@ -123,88 +124,207 @@ function svgNode(parent, name, attributes) {
   return node;
 }
 
+const tipStyles = [];
 for (const [index, key] of chapterKeys.entries()) {
-  const path = screenArt.querySelector(`[data-chapter="${key}"]`);
+  const layer = screen.querySelector(`.contour-layer[data-chapter="${key}"]`);
+  const path = layer.querySelector('.screen-strand');
   const rule = deck.querySelector(`.story-beat[data-chapter="${key}"] .story-rule`);
-  const level = .16 * (index + 1);
-  const samples = [];
+  layer.style.setProperty('--cycle', `${8 + index}s`);
+  layer.style.setProperty('--drift', `${index % 2 ? -3 : 3}px`);
+  layer.style.setProperty('--drift-delay', `${index * 0.18}s`);
+  layer.style.setProperty('--tip-delay', `${-index * 1.7}s`);
+  layer.style.setProperty('--tip-track', `tip-${key}`);
+  rule.style.setProperty('--rule-delay', `${2.4 * index}s`);
   const anchors = [];
+  const tipFrames = [];
+  const level = 0.16 * (index + 1);
   for (let i = 0; i < sampleCount; i++) {
-    const x = 5 + 262 * i / (sampleCount - 1);
+    const x = 5 + (262 * i) / (sampleCount - 1);
     const y = contourY(x, level);
-    samples.push({ x, y });
     const anchor = document.createElement('i');
     anchor.className = 'screen-anchor';
-    anchor.style.left = `${100 * x / 272}%`;
-    anchor.style.top = `${100 * y / 544}%`;
-    screen.append(anchor);
+    anchor.style.left = `${(100 * x) / 272}%`;
+    anchor.style.top = `${(100 * y) / 544}%`;
+    layer.append(anchor);
     anchors.push(anchor);
+    const angle = Math.atan2(contourY(x + 1, level) - y, 1);
+    tipFrames.push(
+      `${(100 * i) / (sampleCount - 1)}% { transform: translate3d(${(100 * x) / 272}cqw,${(100 * y) / 544}cqh,0) translateX(-100%) rotate(${angle}rad); opacity:${Math.sin((Math.PI * i) / (sampleCount - 1)).toFixed(2)}; }`
+    );
   }
-  const strand = { anchors, samples, path, rule };
+  tipStyles.push(`@keyframes tip-${key} { ${tipFrames.join(' ')} }`);
+  const strand = { anchors, path, rule };
   strands.set(key, strand);
   if (!canDraw) continue;
   const segments = [];
   for (let x = 5; x <= 267; x += 2) segments.push(`${x} ${contourY(x, level).toFixed(2)}`);
   path.setAttribute('d', `M${segments.join(' L')}`);
-  strand.trail = svgNode(overlay.querySelector('defs'), 'linearGradient', {
-    id: `trail-${key}`, 'data-chapter': key, gradientUnits: 'userSpaceOnUse'
-  });
-  svgNode(strand.trail, 'stop', { offset: '0%', 'stop-color': 'var(--strand)', 'stop-opacity': 0 });
-  svgNode(strand.trail, 'stop', { offset: '100%', 'stop-color': 'var(--strand)' });
   strand.group = svgNode(ink, 'g', { 'data-chapter': key });
-  strand.line = svgNode(strand.group, 'polyline', { class: 'flight' });
+  strand.line = svgNode(strand.group, 'polyline', { class: 'flight', pathLength: 1 });
   strand.sparks = [
-    svgNode(strand.group, 'circle', { class: 'spark', 'data-chapter': key, r: 3.2 }),
-    svgNode(strand.group, 'circle', { class: 'spark-core', r: 1.6 })
+    svgNode(strand.group, 'circle', { class: 'spark', r: 2.2 }),
+    svgNode(strand.group, 'circle', { class: 'spark-core', r: 1.05 })
   ];
 }
+const tipSheet = document.createElement('style');
+tipSheet.textContent = tipStyles.join('\n');
+document.head.append(tipSheet);
+const pool = [...strands.values()];
 
+// Endpoints are landmarks in the two canonical scenes. Missing endpoints retract to a tip.
+const track = (from, to, color, start, end, via = null) => ({ from, to, color, start, end, via });
+const boundaries = [
+  ['cover', 'agenda', 820, chapterKeys.map(k => track(`glass:${k}`, `rule:${k}`, k, 140, 680))],
+  [
+    'agenda',
+    'sense',
+    780,
+    ['top', 'right', 'bottom', 'left', 'divider'].map((edge, i) =>
+      track(`rule:${chapterKeys[i]}`, `card:${edge}`, chapterKeys[i], 70, 510)
+    )
+  ],
+  [
+    'sense',
+    'wand',
+    390,
+    [track('card:outline', 'qr:outline', 'sense', 80, 390), track('motif:0', 'motif:0', 'sense', 80, 350)]
+  ],
+  [
+    'wand',
+    'capture',
+    480,
+    [track('motif:0', 'motif:0', 'capture', 0, 400), track(null, 'motif:1', 'capture', 160, 400)]
+  ],
+  [
+    'capture',
+    'light',
+    420,
+    [track('motif:0', 'qr:crown', 'capture', 0, 380), track('motif:1', 'motif:0', 'capture', 0, 380)]
+  ],
+  [
+    'light',
+    'connect',
+    440,
+    [track('qr:crown', 'motif:0', 'connect', 0, 440), track('motif:0', 'motif:1', 'connect', 100, 440)]
+  ],
+  [
+    'connect',
+    'tag',
+    400,
+    [track('motif:0', 'motif:0', 'connect', 0, 320), track('motif:1', 'qr:corner', 'connect', 0, 320)]
+  ],
+  [
+    'tag',
+    'respond',
+    420,
+    [track('motif:0', 'motif:0', 'respond', 0, 370), track('motif:1', 'motif:1', 'respond', 140, 420)]
+  ],
+  [
+    'respond',
+    'share',
+    420,
+    [track('motif:0', 'motif:0', 'respond', 0, 310), track('motif:1', 'motif:1', 'respond', 120, 380)]
+  ],
+  [
+    'share',
+    'adapt',
+    460,
+    [
+      track('motif:1', 'motif:0', 'adapt', 0, 400),
+      track('motif:0', 'motif:1', 'adapt', 140, 460),
+      track(null, 'motif:2', 'adapt', 210, 460)
+    ]
+  ],
+  [
+    'adapt',
+    'vr',
+    400,
+    [
+      track('motif:0', 'qr:outline', 'adapt', 120, 400),
+      track('motif:1', 'motif:0', 'adapt', 0, 370, { side: 'from', key: 'motif:0', at: 180 }),
+      track('motif:2', 'motif:2', 'adapt', 120, 400)
+    ]
+  ],
+  [
+    'vr',
+    'decision',
+    500,
+    ['left', 'right'].map((side, i) =>
+      track(`qr:${side}`, `tree:${side}`, i ? 'respond' : 'sense', 0, 500, { side: 'to', key: 'tree:root', at: 200 })
+    )
+  ],
+  [
+    'decision',
+    'native',
+    420,
+    [track('tree:web', null, 'sense', 0, 170), track('tree:native', 'criterion:0', 'respond', 120, 420)]
+  ],
+  [
+    'native',
+    'pipeline',
+    440,
+    [0, 1, 2].map(i =>
+      track(`criterion:${i}`, 'ship:node', 'respond', 0, 440, { side: 'from', key: 'criteria-rule', at: 170 })
+    )
+  ],
+  ['pipeline', 'close', 300, [track('ship:last', 'gallery:edge', 'sense', 0, 240)]]
+].map(([from, to, duration, tracks]) => ({ name: `${from}-${to}`, from, to, duration, tracks }));
+const pairsByName = new Map(boundaries.map(pair => [pair.name, pair]));
+const pickupTimes = {
+  'wand-capture': 160,
+  'capture-light': 140,
+  'light-connect': 160,
+  'tag-respond': 180,
+  'respond-share': 160,
+  'share-adapt': 180
+};
 function classifyMove(from, to, step, entry) {
   if (entry) return 'entry';
   if (from === to) return step === currentStep ? 'idle' : 'build';
   if (Math.abs(to - from) !== 1) return 'jump';
-  const first = slides[Math.min(from, to)];
-  const second = slides[Math.max(from, to)];
-  if (first.matches('.cover')) return 'opening';
-  if (first.matches('.story-slide')) return 'chapter';
-  if (first.matches('.capability-slide') && first.dataset.chapter === second.dataset.chapter) return 'checkpoint';
-  if (first.matches('.demo-slide') && second.matches('.capability-slide')) return 'chapter';
-  return 'dissolve';
+  return boundaries[Math.min(from, to)].name;
 }
-
 function motionAllowed() {
-  return !document.hidden && !reducedMotion.matches && typeof Element.prototype.animate === 'function';
+  return (
+    !document.hidden &&
+    standardMotion.matches &&
+    !reducedMotion.matches &&
+    typeof Element.prototype.animate === 'function'
+  );
 }
-
-function finishMotion(run = activeRun) {
-  if (!run || run !== activeRun || run.generation !== generation) return;
-  activeRun = null;
-  cancelAnimationFrame(run.frame);
-  for (const handle of run.animations) handle.cancel();
-  for (const strand of run.leased) strand.group.classList.remove('in-flight');
-  for (const strand of run.entrySparks) {
-    const spark = strand.sparks[0];
-    spark.classList.remove('screen-glint');
-    strand.group.append(spark);
+function setIdle(settled = true) {
+  for (const s of slides)
+    s.classList.toggle('settled', settled && !activeRun && canDraw && motionAllowed() && s.matches('.active'));
+}
+function finishMotion(run = activeRun, settle = true) {
+  if (run && (run !== activeRun || run.generation !== generation)) return;
+  if (run) {
+    activeRun = null;
+    cancelAnimationFrame(run.frame);
+    for (const handle of run.animations) handle.cancel();
+    run.outgoingQRGuard?.remove();
+    for (const strand of run.leased) strand.group.classList.remove('in-flight');
+    slides[run.from].classList.remove('art-exit', 'map-exit');
+    slides[run.to].classList.remove('build-change');
+    stopSound();
   }
-  slides[0].classList.remove('art-exit');
-  stopSound();
+  setIdle(settle);
 }
-
 function animate(run, node, frames, options) {
-  run.animations.push(node.animate(frames, options));
+  if (node) run.animations.push(node.animate(frames, options));
 }
 
 function syncMotionPreference() {
   finishMotion();
-  if (reducedMotion.matches) mute();
-  const disabled = reducedMotion.matches || !window.AudioContext;
+  if (!standardMotion.matches || reducedMotion.matches) mute();
+  const disabled = !standardMotion.matches || reducedMotion.matches || !window.AudioContext;
   if (disabled && document.activeElement === soundButton) nextButton.focus({ preventScroll: true });
   soundButton.disabled = disabled;
 }
 syncMotionPreference();
 reducedMotion.addEventListener('change', syncMotionPreference);
-document.addEventListener('visibilitychange', () => { if (document.hidden) finishMotion(); });
+standardMotion.addEventListener('change', syncMotionPreference);
+document.addEventListener('visibilitychange', () => finishMotion());
 
 function fit() {
   finishMotion();
@@ -215,12 +335,20 @@ window.addEventListener('resize', fit);
 document.addEventListener('fullscreenchange', fit);
 window.visualViewport?.addEventListener('resize', fit);
 window.visualViewport?.addEventListener('scroll', () => finishMotion());
-deck.addEventListener('scroll', event => {
-  if (!activeRun || !slides[current].contains(event.target)) return;
-  // Resetting the destination can queue a scroll event after the new cue has started.
-  if (event.target !== slides[current] || event.target.scrollTop !== activeRun.scrollTop ||
-      event.target.scrollLeft !== activeRun.scrollLeft) finishMotion();
-}, true);
+deck.addEventListener(
+  'scroll',
+  event => {
+    if (!activeRun || !slides[current].contains(event.target)) return;
+    // Resetting the destination can queue a scroll event after the new cue has started.
+    if (
+      event.target !== slides[current] ||
+      event.target.scrollTop !== activeRun.scrollTop ||
+      event.target.scrollLeft !== activeRun.scrollLeft
+    )
+      finishMotion();
+  },
+  true
+);
 fit();
 
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
@@ -234,29 +362,145 @@ function pointOnLine(points, fraction) {
   return between(points[i], points[Math.min(i + 1, points.length - 1)], position - i);
 }
 
-function measureAnchors(slide, keys, origin) {
-  const measured = new Map();
-  for (const key of keys) {
-    const strand = strands.get(key);
-    let points;
-    if (slide.matches('.cover')) {
-      points = strand.anchors.map(anchor => {
-        const rect = anchor.getBoundingClientRect();
-        return { x: rect.x - origin.x, y: rect.y - origin.y };
+const motifSamples = new WeakMap();
+const point = (x, y) => ({ x, y });
+function samples(fn) {
+  return Array.from({ length: sampleCount }, (_, i) => fn(i / (sampleCount - 1)));
+}
+function polyline(vertices) {
+  const lengths = [0];
+  for (let i = 1; i < vertices.length; i++)
+    lengths.push(lengths[i - 1] + Math.hypot(vertices[i].x - vertices[i - 1].x, vertices[i].y - vertices[i - 1].y));
+  return samples(t => {
+    const d = t * lengths.at(-1);
+    const i = lengths.findIndex((v, i) => i > 0 && v >= d);
+    return i < 1
+      ? vertices[0]
+      : between(vertices[i - 1], vertices[i], (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1] || 1));
+  });
+}
+function cardSide(box, radius, side) {
+  const { l, t, r, b } = box;
+  const centers = [
+    point(l + radius, t + radius),
+    point(r - radius, t + radius),
+    point(r - radius, b - radius),
+    point(l + radius, b - radius)
+  ];
+  const arc = (n, angle) =>
+    point(centers[n % 4].x + radius * Math.cos(angle), centers[n % 4].y + radius * Math.sin(angle));
+  const angle = ((-135 + side * 90) * Math.PI) / 180;
+  const edge = angle + Math.PI / 4;
+  return samples(t => {
+    if (t < 0.125) return arc(side, mix(angle, edge, t / 0.125));
+    if (t > 0.875) return arc(side + 1, mix(edge, edge + Math.PI / 4, (t - 0.875) / 0.125));
+    return between(arc(side, edge), arc(side + 1, edge), (t - 0.125) / 0.75);
+  });
+}
+function measureAnchors(slide, pair, canonicalSource, origin, step) {
+  const cache = new Map();
+  const boxes = new Map();
+  const box = (el, pad = 0) => {
+    if (!boxes.has(el)) boxes.set(el, el.getBoundingClientRect());
+    const r = boxes.get(el);
+    return {
+      l: r.left - origin.x - pad,
+      r: r.right - origin.x + pad,
+      t: r.top - origin.y - pad,
+      b: r.bottom - origin.y + pad
+    };
+  };
+  const line = (a, b) => samples(t => between(a, b, t));
+  const top = r => line(point(r.l, r.t), point(r.r, r.t));
+  const select = sel => slide.querySelector(sel);
+  function measure(ref) {
+    const [type, key] = ref.split(':');
+    if (type === 'glass')
+      return strands.get(key).anchors.map(a => {
+        const b = box(a);
+        return point(b.l, b.t);
       });
-    } else if (slide.matches('.story-slide')) {
-      const rect = strand.rule.getBoundingClientRect();
-      points = strand.samples.map((_, i) => ({
-        x: rect.left - origin.x + rect.width * i / (sampleCount - 1),
-        y: rect.top - origin.y + rect.height / 2
-      }));
-    } else {
-      const rect = slide.querySelector('[data-motion-marker]').getBoundingClientRect();
-      points = [{ x: rect.left - origin.x + rect.width / 2, y: rect.top - origin.y + rect.height / 2 }];
+    if (type === 'rule') {
+      const r = box(strands.get(key).rule);
+      return line(point(r.l, (r.t + r.b) / 2), point(r.r, (r.t + r.b) / 2));
     }
-    measured.set(key, points);
+    if (type === 'motif') {
+      const path = select(`.scene-motif [data-stroke="${key}"]`);
+      if (!path) return null;
+      if (!motifSamples.has(path)) {
+        const length = path.getTotalLength();
+        motifSamples.set(
+          path,
+          samples(t => path.getPointAtLength(t * length))
+        );
+      }
+      const matrix = path.getScreenCTM();
+      return motifSamples.get(path).map(p => {
+        const css = p.matrixTransform(matrix);
+        return point(css.x - origin.x, css.y - origin.y);
+      });
+    }
+    if (type === 'card' || type === 'qr' || type === 'gallery') {
+      const card = type === 'card';
+      const el = select(card ? '.chapter-code' : '.qr-frame');
+      const pad = card ? 0 : 8;
+      const r = box(el, pad);
+      if (key === 'divider') return top(box(el.querySelector('.code-foot')));
+      if (type === 'gallery') return line(point(r.r - 64, r.t), point(r.r - 12, r.t));
+      const radius = Math.min(
+        (r.r - r.l) / 3,
+        (parseFloat(getComputedStyle(el).borderTopLeftRadius) * (r.r - r.l - 2 * pad)) / el.offsetWidth + pad
+      );
+      const sides = ['top', 'right', 'bottom', 'left'];
+      // A card edge includes half of each adjoining corner, so all four endpoints meet.
+      if (card && sides.includes(key)) return cardSide(r, radius, sides.indexOf(key));
+      if (key === 'corner')
+        return polyline([
+          point(r.r - 56, r.t),
+          point(r.r - radius, r.t),
+          point(r.r, r.t + radius),
+          point(r.r, r.t + 40)
+        ]);
+      const order = key === 'crown' ? [3, 0, 1] : key === 'left' ? [2, 3] : key === 'right' ? [0, 1] : [0, 1, 2, 3];
+      const edges = order.map(side => cardSide(r, radius, side));
+      return samples(t => {
+        const i = Math.min(edges.length - 1, Math.floor(t * edges.length));
+        return pointOnLine(edges[i], t * edges.length - i);
+      });
+    }
+    if (type === 'tree') {
+      if (key === 'native' || key === 'web') return top(box(select(`.${key}-branch`)));
+      const r = box(select('.decision-connect'));
+      const x = (r.l + r.r) / 2,
+        y = (r.t + r.b) / 2;
+      if (key === 'root') return samples(() => point(x, r.t));
+      const branch = box(select(key === 'left' ? '.web-branch' : '.native-branch'));
+      const end = (branch.l + branch.r) / 2;
+      return polyline([point(x, r.t), point(x, y), point(end, y), point(end, r.b)]);
+    }
+    if (type === 'criterion')
+      return Number(key) <= step ? top(box(select(`.native-signal[data-step="${key}"]`))) : null;
+    if (type === 'criteria-rule') {
+      const first = box(select('.native-signal'));
+      const last = box(select(`.native-signal[data-step="${step}"]`));
+      return line(point(first.l, first.t), point(last.r, first.t));
+    }
+    if (type === 'ship') {
+      if (key === 'node') return top(box(select('.ship-node')));
+      const arrow = select(`.ship-arrow[data-step="${step}"]`);
+      if (!arrow) return top(box(select('.ship-node')));
+      const r = box(arrow);
+      return line(point(r.l, (r.t + r.b) / 2), point(r.r, (r.t + r.b) / 2));
+    }
   }
-  return measured;
+  const remember = ref => {
+    if (ref && !cache.has(ref)) cache.set(ref, measure(ref));
+  };
+  for (const track of pair.tracks) {
+    remember(canonicalSource ? track.from : track.to);
+    if (track.via?.side === (canonicalSource ? 'from' : 'to')) remember(track.via.key);
+  }
+  return cache;
 }
 
 function visibleBounds(origin, slide) {
@@ -265,13 +509,21 @@ function visibleBounds(origin, slide) {
   return {
     left: Math.max(origin.left, stage.left, box.left) - origin.x,
     right: Math.min(origin.right, stage.right, box.right) - origin.x,
-    top: Math.max(origin.top, stage.top, box.top, document.querySelector('.top-hud').getBoundingClientRect().bottom) - origin.y,
-    bottom: Math.min(origin.bottom, stage.bottom, box.bottom, document.querySelector('.bottom-hud').getBoundingClientRect().top) - origin.y
+    top:
+      Math.max(origin.top, stage.top, box.top, document.querySelector('.top-hud').getBoundingClientRect().bottom) -
+      origin.y,
+    bottom:
+      Math.min(
+        origin.bottom,
+        stage.bottom,
+        box.bottom,
+        document.querySelector('.bottom-hud').getBoundingClientRect().top
+      ) - origin.y
   };
 }
 
 // Measure the content only once. The frame loop writes geometry in overlay-local CSS pixels.
-function maskContent(origin, bounds, slide) {
+function maskContent(origin, bounds, slide, run, fadingSource) {
   const base = overlay.querySelector('.motion-bounds');
   base.setAttribute('x', bounds.left);
   base.setAttribute('y', bounds.top);
@@ -280,8 +532,11 @@ function maskContent(origin, bounds, slide) {
   const holes = overlay.querySelector('.motion-exclusions');
   holes.replaceChildren();
   const range = document.createRange();
-  const selectors = 'h1,h2,.kicker,.lead,.cover-sub,.speaker-line,.story-beat b,.story-beat small,pre,.qr-frame';
+  const selectors =
+    'h1,h2,h3,.kicker,.lead,.cover-sub,.speaker-line,.story-beat b,.story-beat small,.sample-title,.code-foot,.device-note,.example-note,.demo-copy a,.close-links a,.decision-root,.native-signal p,.ship-node p,pre,.qr-frame';
   for (const item of slide.querySelectorAll(selectors)) {
+    if (run.kind === 'cover-agenda' && run.forward) continue;
+    if (run.kind === 'agenda-sense' && run.forward && item.matches('pre')) continue;
     const block = item.matches('pre,.qr-frame');
     range.selectNodeContents(item);
     const marker = item.querySelector('[data-motion-marker]');
@@ -290,189 +545,324 @@ function maskContent(origin, bounds, slide) {
     for (const rect of rects) {
       if (!rect.width || !rect.height) continue;
       svgNode(holes, 'rect', {
-        x: rect.x - origin.x - 3, y: rect.y - origin.y - 2,
-        width: rect.width + 6, height: rect.height + 4,
-        fill: item.matches('.qr-frame') ? 'black' : '#272727'
+        x: rect.x - origin.x - 3,
+        y: rect.y - origin.y - 2,
+        width: rect.width + 6,
+        height: rect.height + 4,
+        fill: item.matches('.qr-frame,pre') ? 'black' : '#202020'
       });
     }
   }
+  const oldQR = fadingSource?.querySelector('.qr-frame');
+  if (oldQR) {
+    const r = oldQR.getBoundingClientRect();
+    run.outgoingQRGuard = svgNode(holes, 'rect', {
+      x: r.x - origin.x - 2,
+      y: r.y - origin.y - 2,
+      width: r.width + 4,
+      height: r.height + 4,
+      fill: 'black'
+    });
+  }
 }
 
-function prepareRoutes(run, source, destination, bounds) {
-  const visible = points => points.some(p => p.x >= bounds.left && p.x <= bounds.right && p.y >= bounds.top && p.y <= bounds.bottom);
-  for (const [index, key] of run.keys.entries()) {
-    const strand = strands.get(key);
-    const start = source.get(key);
-    const end = destination.get(key);
-    const startVisible = visible(start);
-    const endVisible = visible(end);
-    if (!startVisible && !endVisible) continue;
-    const a = run.forward ? start : end;
-    const b = run.forward ? end : start;
-    const nearby = !startVisible || !endVisible;
-    const local = endVisible ? end : start;
-    // The same canonical shape and normal describe the route in both directions.
-    const midpoint = pointOnLine(a, .5);
-    const target = pointOnLine(b, .5);
-    const dx = target.x - midpoint.x;
-    const dy = target.y - midpoint.y;
-    const distance = Math.hypot(dx, dy);
-    const gutter = Math.max(0, Math.min(bounds.right - target.x, target.x - bounds.left,
-      bounds.bottom - target.y, target.y - bounds.top));
-    const arc = Math.min(32, (bounds.right - bounds.left) * .05, gutter);
-    const normal = distance > 1 ? { x: -dy / distance, y: dx / distance } : { x: 1, y: 0 };
-    const overlappingMarkers = !nearby && a.length === 1 && b.length === 1 && distance < 18;
-    run.routes.push({ key, index, strand, a, b, arc, normal, local, nearby, endVisible, overlappingMarkers });
-    run.leased.push(strand);
-    strand.line.style.stroke = run.kind === 'chapter' ? `url(#trail-${key})` : '';
+// Clip each segment, including segments whose two endpoints lie outside the viewport.
+function visiblePoint(points, bounds) {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i],
+      dx = b.x - a.x,
+      dy = b.y - a.y;
+    let lo = 0,
+      hi = 1;
+    for (const [direction, room] of [
+      [-dx, a.x - bounds.left],
+      [dx, bounds.right - a.x],
+      [-dy, a.y - bounds.top],
+      [dy, bounds.bottom - a.y]
+    ]) {
+      if (!direction && room < 0) {
+        hi = -1;
+        break;
+      }
+      if (direction < 0) lo = Math.max(lo, room / direction);
+      if (direction > 0) hi = Math.min(hi, room / direction);
+    }
+    if (lo <= hi) return between(a, b, (lo + hi) / 2);
+  }
+  return null;
+}
+function prepareRoutes(run, source, destination) {
+  const left = run.forward ? source : destination;
+  const right = run.forward ? destination : source;
+  for (const [index, track] of run.pair.tracks.entries()) {
+    let a = left.get(track.from),
+      b = right.get(track.to);
+    // A build that is still hidden supplies no geometry in either direction.
+    if ((track.from && !a) || (track.to && !b)) continue;
+    if (!a) {
+      const sourceShape = left.get(run.pair.tracks[0].from);
+      a = samples(() => sourceShape?.at(-1) || b[0]);
+    }
+    if (!b) b = samples(() => a.at(-1));
+    if (run.kind === 'agenda-sense' && index === 2) a = [...a].reverse();
+    const av = visiblePoint(a, run.bounds),
+      bv = visiblePoint(b, run.bounds);
+    if (!av && !bv) continue;
+    let via = track.via ? (track.via.side === 'from' ? left : right).get(track.via.key) : null;
+    let viaAt = track.via?.at;
+    if (run.kind === 'agenda-sense' && (index === 1 || index === 3)) {
+      // Pull the two side rails into their respective gutters before turning them upright.
+      const x = b[(sampleCount - 1) / 2].x + (index === 1 ? 2 : -2);
+      via = samples(t => point(x + (t - 0.5) * 3, a[0].y));
+      viaAt = 250;
+    }
+    if (index === 0 && pickupTimes[run.kind]) {
+      viaAt = pickupTimes[run.kind];
+      // First lift an identifiable piece of the departing mark; then reshape it at the new edge.
+      via = samples(t => {
+        const lifted = between(pointOnLine(a, 0.24 + 0.76 * t), pointOnLine(b, t), 0.13);
+        return point(lifted.x, lifted.y - 4);
+      });
+      if (run.kind === 'tag-respond') {
+        const tip = via.at(-1);
+        via = samples(t => point(tip.x + (t - 1) * 22, tip.y + (1 - t) * 13));
+      }
+    }
+    const strand = pool[index];
+    const local = !av || !bv;
+    run.routes.push({
+      track,
+      a,
+      b,
+      via,
+      viaAt,
+      local,
+      visible: av || bv,
+      edge: av ? a : b,
+      arriving: run.forward ? !!bv : !!av,
+      strand,
+      index
+    });
+    strand.group.dataset.chapter = track.color;
     strand.group.classList.add('in-flight');
+    run.leased.push(strand);
   }
 }
-
-function openingShape(route, t) {
-  const bend = Math.sin(Math.PI * t) * route.arc;
-  return route.a.map((point, i) => {
-    const p = between(point, route.b[i], t);
-    const lift = bend * (.45 + .55 * Math.sin(Math.PI * i / (sampleCount - 1)));
-    return { x: p.x + lift * route.normal.x, y: p.y + lift * route.normal.y };
+function drawRoute(run, route, elapsed) {
+  const { track, strand, index } = route;
+  const time = run.forward ? elapsed : run.pair.duration - elapsed;
+  const at = clamp((time - track.start) / (track.end - track.start));
+  let from = route.a,
+    to = route.b,
+    t = ease(at);
+  let opacity = 1;
+  const opening = run.kind === 'cover-agenda';
+  const assembly = run.kind === 'agenda-sense';
+  if (route.local) {
+    const p = clamp(elapsed / 160);
+    opacity = Math.sin(Math.PI * p);
+    from = route.edge;
+    to = route.edge;
+    t = route.arriving ? ease(p) : 1 - ease(p);
+  } else if (route.via) {
+    if (time < route.viaAt) {
+      to = route.via;
+      t = ease(clamp((time - track.start) / (route.viaAt - track.start)));
+    } else {
+      from = route.via;
+      t = ease(clamp((time - route.viaAt) / (track.end - route.viaAt)));
+    }
+  }
+  const arc = opening ? Math.sin(Math.PI * t) * Math.min(24, (run.bounds.right - run.bounds.left) * 0.035) : 0;
+  const coords = from.map((p, i) => {
+    if (route.local) return between(route.visible, p, 0.88 + 0.12 * t);
+    const q = between(p, to[i], t);
+    q.y += arc * (index - 2) * 0.24 * Math.sin((Math.PI * i) / (sampleCount - 1));
+    return q;
   });
-}
-
-// The agenda strand gathers at its bright left tip. A short comet retraces the same arc on Back.
-function chapterShape(route, t) {
-  const start = route.a[0];
-  const end = route.b[0];
-  const gather = route.a.length > 1 ? .25 : 0;
-  if (gather && t < gather) {
-    const width = 1 - ease(t / gather);
-    return route.a.map(point => between(start, point, width));
+  if (!route.local) {
+    const end = run.forward ? track.end : run.pair.duration - track.start;
+    if (opening || assembly) opacity = clamp((end + 14 - elapsed) / 16);
+    else if (run.forward && track.to === null) opacity = 1 - ease(at);
+    else opacity = clamp((end + 35 - elapsed) / 60);
+    if (!opening && !assembly && track.from === null && at === 0) opacity = 0;
   }
-  const progress = (t - gather) / (1 - gather);
-  return Array.from({ length: sampleCount }, (_, i) => {
-    const u = ease(clamp(progress * 1.18 - .18 * (1 - i / (sampleCount - 1))));
-    const p = between(start, end, u);
-    const lift = Math.sin(Math.PI * u) * route.arc;
-    if (route.overlappingMarkers) return { x: p.x + lift, y: p.y - Math.sin(2 * Math.PI * u) * route.arc * .45 };
-    return { x: p.x + lift * route.normal.x, y: p.y + lift * route.normal.y };
-  });
-}
-
-function drawRoute(run, route, time) {
-  const opening = run.kind === 'opening';
-  const delay = opening ? 15 * route.index : 0;
-  const p = clamp((time - delay) / (opening ? 620 : 410));
-  const t = run.forward ? p : 1 - p;
-  let points;
-  if (route.nearby) {
-    // Only the visible endpoint participates when the phone or a row has been scrolled away.
-    const amount = route.endVisible ? ease(p) : 1 - ease(p);
-    points = route.local.map(point => between(route.local[0], point, .75 + .25 * amount));
-    if (points.length === 1) points.push({ x: points[0].x + (1 - amount) * route.arc * .5, y: points[0].y });
-  } else {
-    points = opening ? openingShape(route, ease(t)) : chapterShape(route, t);
-  }
-  const { line, sparks } = route.strand;
-  if (!opening) {
-    const tail = run.forward ? points[0] : points.at(-1);
-    const head = run.forward ? points.at(-1) : points[0];
-    const gradient = route.strand.trail;
-    gradient.setAttribute('x1', tail.x);
-    gradient.setAttribute('y1', tail.y);
-    gradient.setAttribute('x2', head.x);
-    gradient.setAttribute('y2', head.y);
-  }
-  line.setAttribute('points', points.map(point => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' '));
-  line.setAttribute('stroke-width', opening ? 1.6 + Math.sin(Math.PI * p) * .8 : 2);
-  const tailFade = clamp((1 - p) / (opening ? 80 / 620 : .18));
-  const opacity = route.nearby && route.endVisible ? Math.sin(Math.PI * p) : tailFade;
-  line.style.opacity = opacity;
-  sparks.forEach((spark, i) => {
-    const position = opening ? clamp(.12 + .73 * ease(t) + .025 * route.index - .17 * i) :
-      (route.a.length > 1 && t < .25 ? .96 : 1) - i * .23;
-    const point = pointOnLine(points, !opening && !run.forward ? 1 - position : position);
-    // Offscreen particles disappear at the edge instead of accumulating on it.
+  strand.line.setAttribute('points', coords.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' '));
+  strand.line.setAttribute('stroke-width', opening ? 1.65 : 1.7);
+  strand.line.style.opacity = opacity;
+  const phase = run.forward ? at : 1 - at;
+  for (const [i, spark] of strand.sparks.entries()) {
+    const q = pointOnLine(coords, clamp(phase - i * 0.12));
     const b = run.bounds;
-    const inset = Math.min(point.x - b.left, b.right - point.x, point.y - b.top, b.bottom - point.y);
-    spark.style.opacity = clamp((inset - 6) / 4) * Math.sin(Math.PI * p) ** .55;
-    spark.setAttribute('transform', `translate(${clamp(point.x, b.left + 6, b.right - 6).toFixed(2)} ${clamp(point.y, b.top + 6, b.bottom - 6).toFixed(2)})`);
-  });
+    const inset = Math.min(q.x - b.left, b.right - q.x, q.y - b.top, b.bottom - q.y);
+    spark.style.opacity =
+      opening || route.local ? 0 : Math.sin(Math.PI * phase) * 0.72 * opacity * clamp((inset - 6) / 4);
+    spark.setAttribute(
+      'transform',
+      `translate(${clamp(q.x, b.left + 6, b.right - 6).toFixed(2)} ${clamp(q.y, b.top + 6, b.bottom - 6).toFixed(2)})`
+    );
+  }
 }
 
 function playEntry(run) {
   const pose = getComputedStyle(phone);
-  animate(run, phone, [
-    { transform: pose.getPropertyValue('--entry-pose').trim() },
-    { transform: pose.getPropertyValue('--pose').trim() }
-  ], { duration: 600, easing: 'cubic-bezier(.2,.72,.22,1)' });
-  animate(run, screen.querySelector('.glass-reflection'), [
-    { opacity: 0, transform: 'translateX(-120%)' },
-    { opacity: .95, offset: .35 },
-    { opacity: 0, transform: 'translateX(135%)' }
-  ], { duration: 580, easing: 'ease-out' });
+  animate(
+    run,
+    phone,
+    [
+      { transform: pose.getPropertyValue('--entry-pose').trim() },
+      { transform: pose.getPropertyValue('--pose').trim() }
+    ],
+    { duration: 600, easing: 'cubic-bezier(.2,.72,.22,1)' }
+  );
+  animate(
+    run,
+    screen.querySelector('.glass-reflection'),
+    [
+      { opacity: 0, transform: 'translateX(-120%)' },
+      { opacity: 0.95, offset: 0.35 },
+      { opacity: 0, transform: 'translateX(135%)' }
+    ],
+    { duration: 580, easing: 'ease-out' }
+  );
   for (const [i, key] of chapterKeys.entries()) {
     const strand = strands.get(key);
-    animate(run, strand.path, [{ opacity: .28 }, { opacity: 1 }], { duration: 400, delay: i * 22, fill: 'backwards' });
-    if (!strand.sparks) continue;
-    const spark = strand.sparks[0];
-    spark.classList.add('screen-glint');
-    spark.style.opacity = '';
-    spark.removeAttribute('transform');
-    screenArt.append(spark);
-    run.entrySparks.push(strand);
-    const frames = strand.samples.map((p, index) => ({
-      transform: `translate(${p.x}px, ${p.y}px)`, opacity: Math.sin(Math.PI * index / (sampleCount - 1))
-    }));
-    animate(run, spark, frames, { duration: 435, delay: i * 27, easing: 'ease-in-out' });
+    animate(run, strand.path, [{ opacity: 0.28 }, { opacity: 1 }], {
+      duration: 400,
+      delay: i * 22,
+      fill: 'backwards'
+    });
   }
 }
 
-function playMove(run, source, origin) {
-  const from = slides[run.from];
-  const to = slides[run.to];
-  if (run.kind === 'entry' || run.kind === 'jump') {
-    if (to === slides[0]) playEntry(run);
-  } else if (run.kind === 'checkpoint') {
-    const bodies = '.chapter-copy > :not(.kicker), .demo-copy > :not(.kicker), .chapter-code, .qr-frame';
-    animate(run, from, [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }], 120);
-    animate(run, from.querySelector('.kicker'), [{ opacity: 0 }, { opacity: 0 }], 120);
-    for (const node of from.querySelectorAll(bodies)) animate(run, node, [{ opacity: 1 }, { opacity: 0 }], 120);
-    for (const node of to.querySelectorAll(bodies)) animate(run, node, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 100, fill: 'backwards' });
-  } else if (run.kind === 'dissolve') {
-    animate(run, from, [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 0 }], 200);
-    animate(run, to, [{ opacity: 0 }, { opacity: 1 }], 200);
-  } else if (source) {
-    const destination = measureAnchors(to, run.keys, origin);
-    run.bounds = visibleBounds(origin, to);
-    maskContent(origin, run.bounds, to);
-    prepareRoutes(run, source, destination, run.bounds);
-    if (run.kind === 'opening') {
-      if (run.forward) {
-        from.classList.add('art-exit');
-        // Hold the casing in the same sampled plane as the departing strands until it fades.
-        animate(run, phone, [run.coverPose, run.coverPose], 120);
-        animate(run, from, [{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 120);
-      } else {
-        animate(run, phone, [{ opacity: .16 }, { opacity: 1 }], 180);
-      }
-      for (const route of run.routes) {
-        const landing = run.forward ? route.strand.rule : route.strand.path;
-        animate(run, landing, [{ opacity: 0 }, { opacity: 0, offset: 540 / 620 }, { opacity: 1 }],
-          { duration: 620, delay: route.index * 15, fill: 'backwards' });
-      }
-    } else {
-      playBoundarySound();
-      const body = to.querySelector('.chapter-copy, .demo-copy, .story-copy');
-      animate(run, body, [{ opacity: .68 }, { opacity: 1 }], 150);
-      if (run.routes[0]?.overlappingMarkers) {
-        animate(run, to.querySelector('[data-motion-marker]'), [
-          { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' },
-          { filter: 'brightness(1.7) drop-shadow(0 0 3px var(--strand))', offset: .55 },
-          { filter: 'brightness(1) drop-shadow(0 0 0 transparent)' }
-        ], { delay: 270, duration: 140, easing: 'ease-in-out' });
-      }
+function appear(run, node, delay, duration) {
+  animate(run, node, [{ opacity: 0 }, { opacity: 1 }], { delay, duration, fill: 'backwards' });
+}
+function leave(run, node, duration) {
+  animate(
+    run,
+    node,
+    [
+      { visibility: 'visible', opacity: 1 },
+      { visibility: 'visible', opacity: 0 }
+    ],
+    duration
+  );
+  if (run.outgoingQRGuard) {
+    // Protect every pixel of the outgoing white frame through the last visible fade frame.
+    animate(run, run.outgoingQRGuard, [{ opacity: 1 }, { opacity: 0 }], {
+      duration, easing: 'step-end', fill: 'forwards'
+    });
+  }
+}
+function revealCode(run, slide) {
+  const pre = slide.querySelector('pre');
+  const rect = pre.getBoundingClientRect();
+  const b = run.bounds;
+  const origin = overlay.getBoundingClientRect();
+  if (rect.top - origin.y >= b.bottom || rect.bottom - origin.y <= b.top || !CSS.supports('clip-path', 'inset(0)'))
+    return;
+  const lines = Math.max(1, Math.round(pre.clientHeight / parseFloat(getComputedStyle(pre).lineHeight)));
+  animate(run, pre, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], {
+    delay: 510,
+    duration: 270,
+    easing: `steps(${lines}, end)`,
+    fill: 'backwards'
+  });
+}
+function playBuild(run, slide) {
+  if (run.toStep <= run.fromStep) {
+    const latest = slide.querySelector(`[data-step="${run.fromStep}"]`);
+    animate(run, latest, [{ opacity: 1 }, { opacity: 0 }], 150);
+    return;
+  }
+  const signal = slide.querySelector(`.native-signal[data-step="${run.toStep}"]`);
+  if (signal) {
+    const rest = getComputedStyle(signal).borderTopColor;
+    animate(run, signal, [{ borderTopColor: rest }, { borderTopColor: '#dec9ff' }, { borderTopColor: rest }], 160);
+  } else {
+    const connector = slide.querySelector(`.ship-arrow[data-step="${run.toStep}"]`);
+    animate(run, connector, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], 180);
+  }
+}
+function stagePair(run) {
+  const from = slides[run.from],
+    to = slides[run.to];
+  const opening = run.kind === 'cover-agenda',
+    assembly = run.kind === 'agenda-sense';
+  if (opening && run.forward) {
+    from.classList.add('art-exit');
+    animate(run, phone, [run.coverPose, run.coverPose], 140);
+    leave(run, from, 140);
+    for (const label of to.querySelectorAll('.story-copy,.chapter-number,.story-beat b,.story-beat small'))
+      appear(run, label, 680, 140);
+    for (const strand of strands.values()) appear(run, strand.rule, 668, 12);
+    return;
+  }
+  if (from.matches('.story-slide')) from.classList.add('map-exit');
+  leave(run, from, assembly ? 120 : 100);
+  if (opening || assembly) {
+    if (!run.forward) {
+      // Back immediately exposes the destination's full copy; decoration retraces its route.
+      const resting = opening ? to.querySelectorAll('.screen-strand') : to.querySelectorAll('.story-rule');
+      for (const stroke of resting) appear(run, stroke, run.pair.duration - 90, 90);
+      return;
     }
+    const card = to.querySelector('.chapter-code');
+    const rest = getComputedStyle(card);
+    animate(run, card, [{ backgroundColor: 'transparent' }, { backgroundColor: rest.backgroundColor }], {
+      delay: 100,
+      duration: 360,
+      fill: 'backwards'
+    });
+    animate(run, card, [{ borderColor: 'transparent' }, { borderColor: rest.borderTopColor }], {
+      delay: 470,
+      duration: 40,
+      fill: 'backwards'
+    });
+    appear(run, to.querySelector('.chapter-copy'), 65, 135);
+    for (const label of card.querySelectorAll('.sample-title,.code-foot,.scene-motif')) appear(run, label, 360, 150);
+    revealCode(run, to);
+    animate(
+      run,
+      card.querySelector('.flick-threshold'),
+      [{ backgroundColor: 'transparent' }, { backgroundColor: '#304b4f' }, { backgroundColor: 'transparent' }],
+      { delay: 665, duration: 115 }
+    );
+    return;
+  }
+  const copy = to.querySelector('.chapter-copy,.demo-copy,.slide-head,.close-copy');
+  if (run.forward && run.to !== 15) appear(run, copy, 65, 155);
+  const code = to.querySelector('.chapter-code');
+  if (code) appear(run, code, 45, 155);
+  const qr = to.querySelector('.qr-frame');
+  if (qr && run.to !== 15) appear(run, qr, 0, 110);
+  if (run.kind === 'vr-decision' && run.forward) appear(run, to.querySelector('.decision-connect'), 405, 95);
+  const motif = to.querySelector('.scene-motif');
+  if (motif) appear(run, motif, Math.max(0, run.pair.duration - 130), 130);
+  if (motif && run.forward && (run.kind === 'wand-capture' || run.kind === 'capture-light')) {
+    animate(run, motif, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.65)' }, { filter: 'brightness(1)' }], {
+      delay: run.pair.duration - 105,
+      duration: 105
+    });
+  }
+}
+function playMove(run, source, origin) {
+  const to = slides[run.to];
+  if (run.kind === 'entry' && run.to === 0) playEntry(run);
+  else if (run.kind === 'build') playBuild(run, to);
+  else if (source) {
+    const destination = measureAnchors(to, run.pair, !run.forward, origin, run.toStep);
+    run.bounds = visibleBounds(origin, to);
+    prepareRoutes(run, source, destination);
+    const crossing = run.pair.to === 'sense' || ['wand', 'light', 'tag', 'share'].includes(run.pair.from);
+    if (crossing) playBoundarySound();
     if (run.routes.length) {
-      const duration = run.kind === 'opening' ? 680 : 410;
+      const full = run.routes.some(route => !route.local && route.track.to !== null);
+      maskContent(origin, run.bounds, to, run, full ? slides[run.from] : null);
+      if (full) stagePair(run);
+      const duration = full ? run.pair.duration : 160;
       const start = performance.now();
       function draw(now) {
         if (activeRun !== run || run.generation !== generation) return;
@@ -485,9 +875,22 @@ function playMove(run, source, origin) {
       return;
     }
   }
-  // Always handle WAAPI cancellation. A superseded completion cannot release the new run's pool.
   Promise.all(run.animations.map(handle => handle.finished.catch(() => {}))).then(() => finishMotion(run));
 }
+function uncoverOnInteraction(target) {
+  if (!activeRun?.forward) return;
+  if (
+    (activeRun.kind === 'agenda-sense' && target?.closest?.('.active .chapter-code')) ||
+    (activeRun.kind === 'cover-agenda' && target?.closest?.('.active .story-beat,.active .story-copy'))
+  )
+    finishMotion();
+}
+deck.addEventListener('pointerdown', event => uncoverOnInteraction(event.target), true);
+deck.addEventListener('focusin', event => uncoverOnInteraction(event.target), true);
+document.addEventListener('selectionchange', () => {
+  const selection = getSelection();
+  if (!selection?.isCollapsed) uncoverOnInteraction(selection?.anchorNode?.parentElement);
+});
 
 function maxStep(slide) {
   const steps = [...slide.querySelectorAll('[data-step]')].map(el => Number(el.dataset.step));
@@ -535,16 +938,15 @@ function go(index, dir = Math.sign(index - current) || 1, step, entry = false) {
   const from = current;
   const forward = to > from;
   const previousSlide = slides[from];
-  const keys = kind === 'opening' ? chapterKeys : kind === 'chapter' ? [slides[Math.max(from, to)].dataset.chapter] : [];
+  const pair = pairsByName.get(kind);
   const allowed = motionAllowed();
-  const origin = allowed && canDraw && keys.length ? overlay.getBoundingClientRect() : null;
-  // The outgoing glass might still be tilting. Sample its actual pose before releasing the old run.
-  const livePhone = origin && kind === 'opening' && forward ? getComputedStyle(phone) : null;
+  const origin = allowed && canDraw && pair ? overlay.getBoundingClientRect() : null;
+  const livePhone = origin && from === 0 ? getComputedStyle(phone) : null;
   const coverPose = livePhone ? { transform: livePhone.transform } : null;
-  // An active opacity effect flattens the glass on Back. Preserve it only during that fade.
   if (livePhone && Number(livePhone.opacity) < 1) coverPose.opacity = livePhone.opacity;
-  const source = origin ? measureAnchors(previousSlide, keys, origin) : null;
-  finishMotion();
+  const previousStep = currentStep;
+  const source = origin ? measureAnchors(previousSlide, pair, forward, origin, previousStep) : null;
+  finishMotion(activeRun, false);
   generation++;
   const reversingBuild = kind === 'build' && nextStep < currentStep;
   const focus = document.activeElement;
@@ -559,10 +961,11 @@ function go(index, dir = Math.sign(index - current) || 1, step, entry = false) {
     nextSlide.scrollLeft = 0;
     if (to > 0) startTalkTimer();
   }
+  if (allowed && kind === 'build') nextSlide.classList.add('build-change');
   paint(reversingBuild);
-  if (!allowed || kind === 'build') return;
+  if (!allowed) return;
   const run = {
-    generation, kind, from, to, keys, forward, coverPose, animations: [], leased: [], entrySparks: [], routes: [], frame: 0,
+    generation, kind, pair, from, to, fromStep: previousStep, toStep: nextStep, forward, coverPose, animations: [], leased: [], routes: [], frame: 0,
     scrollTop: nextSlide.scrollTop, scrollLeft: nextSlide.scrollLeft
   };
   activeRun = run;
@@ -602,7 +1005,7 @@ window.addEventListener('keydown', event => {
 });
 
 document.addEventListener('click', event => {
-  if (event.target.closest(interactive + ',pre,code,.qr-frame,.top-hud,.bottom-hud') || !getSelection().isCollapsed) return;
+  if (event.target.closest(interactive + ',pre,code,.chapter-code,.qr-frame,.top-hud,.bottom-hud') || !getSelection().isCollapsed) return;
   if (event.clientX < window.innerWidth / 3) previous(); else next();
 });
 
