@@ -1345,23 +1345,23 @@ let chapterIndex = 0;
 let demoIndex = 0;
 let cleanupCurrent;
 const main = $('#demos');
-const chapterNav = $('#chapter-nav');
+const pageMenu = $('#page-menu');
+const pageProgress = $('#page-progress');
 const publicBase = 'https://jaga3421.github.io/phone-superpowers/';
 const publicDemoUrl = id => `${publicBase}demo/${id ? `#${encodeURIComponent(id)}` : ''}`;
-function scrollToCurrentDemo() {
-  const heading = main.querySelector('.chapter-heading');
-  if (!heading) return;
-  const top = window.scrollY + heading.getBoundingClientRect().top - chapterNav.getBoundingClientRect().height - 12;
-  window.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-}
 
 function chapterFor(id) { return demoChapters.findIndex(chapter => chapter.ids.includes(id)); }
 function escapeHtml(value) { return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
-function renderChapterNav() {
-  chapterNav.innerHTML = demoChapters.map((chapter, index) =>
-    `<button type="button" class="chapter-tab" data-chapter="${index}" aria-current="${index === chapterIndex ? 'step' : 'false'}"><span>${String(index + 1).padStart(2, '0')}</span>${chapter.title}</button>`
-  ).join('');
-  chapterNav.querySelectorAll('[data-chapter]').forEach(button => button.addEventListener('click', () => showDemo(Number(button.dataset.chapter), 0)));
+function renderPageMenu() {
+  if (!pageMenu.options.length) {
+    pageMenu.innerHTML = demoChapters.map(chapter =>
+      `<optgroup label="${chapter.title}">${chapter.ids.map(id => `<option value="${id}">${byId.get(id).title}</option>`).join('')}</optgroup>`
+    ).join('');
+    pageMenu.addEventListener('change', event => {
+      const chapter = chapterFor(event.target.value);
+      if (chapter >= 0) showDemo(chapter, demoChapters[chapter].ids.indexOf(event.target.value));
+    });
+  }
 }
 function renderCurrentDemo(updateUrl = false) {
   const chapter = demoChapters[chapterIndex];
@@ -1369,14 +1369,13 @@ function renderCurrentDemo(updateUrl = false) {
   const d = byId.get(id);
   cleanupCurrent?.(); cleanupCurrent = undefined;
   main.innerHTML = `
-    <div class="chapter-heading"><span class="chapter-index">${String(chapterIndex + 1).padStart(2, '0')}</span><div><p class="kicker">${chapter.title}</p><h2>${d.title}</h2></div><span class="chapter-count">${demoIndex + 1} / ${chapter.ids.length}</span></div>
+    <div class="chapter-heading"><span class="chapter-index">${String(chapterIndex + 1).padStart(2, '0')}</span><div><p class="kicker">${chapter.title}</p><h2>${d.title}</h2></div></div>
     <section class="feature-card" id="demo-feature" data-demo="${d.id}">
       <div class="feature-title">${iconSvg(iconNames[d.id] || 'sparkles')}<div><span class="feature-api"></span><p class="desc"></p></div></div>
       <div class="demo-ui">${d.html}</div>
       <p class="status" role="status" aria-live="polite"></p>
       <details class="code-example"><summary><span>API spotlight</span><span class="code-api"></span></summary><pre><code></code></pre></details>
-    </section>
-    <div class="demo-navigation"><button type="button" class="nav-button previous-demo" ${chapterIndex === 0 && demoIndex === 0 ? 'disabled' : ''}><i data-lucide="arrow-left"></i><span>Previous</span></button><label class="demo-picker"><span>In this chapter</span><select aria-label="Choose a demo">${chapter.ids.map((demoId, index) => `<option value="${index}" ${index === demoIndex ? 'selected' : ''}>${index + 1}. ${byId.get(demoId).title}</option>`).join('')}</select></label><button type="button" class="nav-button next-demo"><span>${demoIndex === chapter.ids.length - 1 ? 'Next chapter' : 'Next'}</span><i data-lucide="arrow-right"></i></button></div>`;
+    </section>`;
   $('.feature-api', main).textContent = d.api;
   $('.desc', main).textContent = d.desc;
   const code = window.demoExamples?.[d.id] || 'Example coming soon.';
@@ -1386,12 +1385,14 @@ function renderCurrentDemo(updateUrl = false) {
     ? escaped.replace(escapeHtml(focus), `<mark>${escapeHtml(focus)}</mark>`)
     : escaped;
   $('.code-api', main).textContent = focus || d.api;
-  $('.previous-demo', main).addEventListener('click', () => stepDemo(-1));
-  $('.next-demo', main).addEventListener('click', () => stepDemo(1));
-  $('.demo-picker select', main).addEventListener('change', event => showDemo(chapterIndex, Number(event.target.value)));
   try { cleanupCurrent = d.init(main.querySelector('.feature-card')); } catch (error) { fail(main.querySelector('.feature-card'), error); }
   addActionIcons(main.querySelector('.feature-card'), id);
-  renderChapterNav();
+  renderPageMenu();
+  pageMenu.value = id;
+  const pageNumber = orderedIds.indexOf(id) + 1;
+  pageProgress.textContent = `${String(chapterIndex + 1).padStart(2, '0')} · ${chapter.title}  /  ${String(pageNumber).padStart(2, '0')} of ${orderedIds.length}`;
+  $('#previous-page').disabled = pageNumber === 1;
+  $('#next-page').disabled = pageNumber === orderedIds.length;
   if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.7 } });
   if (updateUrl) history.replaceState(null, '', `${location.pathname}${location.search}#${id}`);
 }
@@ -1399,7 +1400,6 @@ function showDemo(chapter, index, updateUrl = true) {
   chapterIndex = (chapter + demoChapters.length) % demoChapters.length;
   demoIndex = Math.max(0, Math.min(demoChapters[chapterIndex].ids.length - 1, index));
   renderCurrentDemo(updateUrl);
-  if (updateUrl) requestAnimationFrame(scrollToCurrentDemo);
 }
 function stepDemo(direction) {
   const nextIndex = demoIndex + direction;
@@ -1412,29 +1412,12 @@ function render() {
   const chapter = chapterFor(hash);
   if (chapter >= 0) { chapterIndex = chapter; demoIndex = demoChapters[chapter].ids.indexOf(hash); }
   renderCurrentDemo(false);
-  if (chapter >= 0) requestAnimationFrame(scrollToCurrentDemo);
 }
 
 function setupChrome() {
   if (!window.isSecureContext) $('#insecure').hidden = false;
-
-  const qr = $('#qr');
-  let qrDrawn = false;
-  $('#qr-btn').addEventListener('click', () => {
-    qr.hidden = false;
-    $('#qr-url').textContent = publicBase + 'demo/';
-    if (qrDrawn) return;
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
-    s.onload = () => {
-      new QRCode($('#qr-code'), { text: publicBase + 'demo/', width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M });
-      qrDrawn = true;
-    };
-    document.head.append(s);
-  });
-  const close = () => { qr.hidden = true; };
-  $('#qr-close').addEventListener('click', close);
-  qr.addEventListener('click', e => { if (e.target === qr) close(); });
+  $('#previous-page').addEventListener('click', () => stepDemo(-1));
+  $('#next-page').addEventListener('click', () => stepDemo(1));
 }
 
 render();

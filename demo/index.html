@@ -6,36 +6,34 @@
   <meta name="theme-color" content="#0b0b12">
   <title>Phone Superpowers</title>
   <meta name="description" content="Phone-only web APIs most devs have never used, each with a live demo. Built for the Chennai web dev meetup.">
-  <link rel="stylesheet" href="style.css?v=phone-ar-4">
+  <link rel="stylesheet" href="style.css?v=app-shell-2">
 </head>
 <body>
-  <header class="hero">
-    <a class="back-link" href="https://jaga3421.github.io/phone-superpowers/">Phone Superpowers <span>Talk deck</span></a>
-    <p class="kicker">Chennai Web Dev Meetup · Field guide</p>
-    <h1>Mobile moments,<br><em>built for the web.</em></h1>
-    <p class="sub">Move through the same five chapters as the talk. Open one focused demo, try it, then inspect the API call behind it.</p>
-    <div class="hero-row"><button id="qr-btn" class="ghost"><i data-lucide="qr-code"></i> Share this guide</button></div>
+  <header class="app-header">
+    <a class="brand" href="https://jaga3421.github.io/phone-superpowers/" aria-label="Demo by JJ, open talk deck">
+      <span class="brand-mark"><i data-lucide="move-3d"></i></span>
+      <span>Demo <b>by JJ</b></span>
+    </a>
+    <label class="page-menu">
+      <span class="sr-only">Pages</span>
+      <select id="page-menu" aria-label="Pages"></select>
+      <i data-lucide="chevron-down" aria-hidden="true"></i>
+    </label>
     <p id="insecure" class="status" data-kind="err" hidden>This page isn't on HTTPS, so most of these APIs are switched off. Open the https:// link instead.</p>
   </header>
 
-  <nav id="chapter-nav" aria-label="Talk chapters"></nav>
   <main id="demos" aria-live="polite"></main>
 
-  <footer>
-    <p>API availability varies by browser, device and permissions. Test on your target phones and keep a useful fallback.</p>
+  <footer class="app-footer">
+    <button type="button" id="previous-page" class="footer-nav"><i data-lucide="arrow-left"></i><span>Prev</span></button>
+    <p id="page-progress" aria-live="polite"></p>
+    <button type="button" id="next-page" class="footer-nav"><span>Next</span><i data-lucide="arrow-right"></i></button>
   </footer>
 
   <div id="stage" hidden></div>
-  <div id="qr" hidden>
-    <div class="qr-box">
-      <div id="qr-code"></div>
-      <p id="qr-url"></p>
-      <button class="ghost" id="qr-close">Close</button>
-    </div>
-  </div>
 
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="examples.js?v=phone-ar-4"></script>
-  <script src="app.js?v=phone-ar-4"></script>
+  <script src="examples.js?v=app-shell-2"></script>
+  <script src="app.js?v=app-shell-2"></script>
 </body>
 </html>
