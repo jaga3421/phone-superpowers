@@ -494,8 +494,8 @@ pre { margin: 40px 0 26px; color: #e5e9f6; font: 26px/1.55 ui-monospace, "SF Mon
   .settled .contour-tip { animation: var(--tip-track) var(--cycle) linear var(--tip-delay) infinite; }
   .settled .story-rule::after { animation: rule-pass 12s linear var(--rule-delay) infinite; }
   .settled .scene-motif { animation: motif-pass 10s ease-in-out infinite; }
-  .settled :is(.motif-connect,.motif-tag,.motif-adapt,.motif-vr) { animation: none; }
-  .settled :is(.motif-connect,.motif-tag,.motif-adapt,.motif-vr) [data-stroke="1"] { animation: depth-pass 11s ease-in-out infinite; }
+  .settled :is(.motif-connect,.motif-tag,.motif-adapt,.motif-ar) { animation: none; }
+  .settled :is(.motif-connect,.motif-tag,.motif-adapt,.motif-ar) [data-stroke="1"] { animation: depth-pass 11s ease-in-out infinite; }
 }
 @keyframes contour-drift { 0%,100% { transform: translateY(0); } 50% { transform: translateY(var(--drift)); } }
 @keyframes rule-pass { 0%,11%,100% { opacity: 0; } 1% { opacity: 0; transform: translateX(0); } 4% { opacity: .78; } 10% { opacity: 0; transform: translateX(80px); } }

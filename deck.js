@@ -237,7 +237,7 @@ const boundaries = [
   ],
   [
     'adapt',
-    'vr',
+    'ar-space',
     400,
     [
       track('motif:0', 'qr:outline', 'adapt', 120, 400),
@@ -246,7 +246,7 @@ const boundaries = [
     ]
   ],
   [
-    'vr',
+    'ar-space',
     'decision',
     500,
     ['left', 'right'].map((side, i) =>
@@ -838,7 +838,7 @@ function stagePair(run) {
   if (code) appear(run, code, 45, 155);
   const qr = to.querySelector('.qr-frame');
   if (qr && run.to !== 15) appear(run, qr, 0, 110);
-  if (run.kind === 'vr-decision' && run.forward) appear(run, to.querySelector('.decision-connect'), 405, 95);
+  if (run.kind === 'ar-space-decision' && run.forward) appear(run, to.querySelector('.decision-connect'), 405, 95);
   const motif = to.querySelector('.scene-motif');
   if (motif) appear(run, motif, Math.max(0, run.pair.duration - 130), 130);
   if (motif && run.forward && (run.kind === 'wand-capture' || run.kind === 'capture-light')) {

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b18">
   <title>Phone Superpowers</title>
   <meta name="description" content="A visual tour of mobile experiences built with browser APIs.">
-  <link rel="stylesheet" href="deck.css?v=motion-story-e87e458">
+  <link rel="stylesheet" href="deck.css?v=phone-ar-4">
 </head>
 <body>
 <div class="stage-backdrop" aria-hidden="true"></div>
@@ -50,7 +50,7 @@
       <li class="story-beat" data-chapter="capture"><span class="chapter-number" aria-hidden="true">02</span><b>Capture &amp; create</b><small>Light the room.</small><i class="story-rule" aria-hidden="true"></i></li>
       <li class="story-beat" data-chapter="connect"><span class="chapter-number" aria-hidden="true">03</span><b>Connect nearby</b><small>Scan a tag.</small><i class="story-rule" aria-hidden="true"></i></li>
       <li class="story-beat" data-chapter="respond"><span class="chapter-number" aria-hidden="true">04</span><b>Respond naturally</b><small>Share a page.</small><i class="story-rule" aria-hidden="true"></i></li>
-      <li class="story-beat" data-chapter="adapt"><span class="chapter-number" aria-hidden="true">05</span><b>Adapt the experience</b><small>Step into VR.</small><i class="story-rule" aria-hidden="true"></i></li>
+      <li class="story-beat" data-chapter="adapt"><span class="chapter-number" aria-hidden="true">05</span><b>Adapt the experience</b><small>Bring 3D into the room.</small><i class="story-rule" aria-hidden="true"></i></li>
     </ol>
   </section>
 
@@ -137,7 +137,7 @@ addEventListener(
       <p class="kicker"><i class="nfc-mark" data-motion-marker aria-hidden="true"></i>03 · Connect nearby</p>
       <h2>Read a<br><em>nearby tag.</em></h2>
       <p class="lead">Tap <b>Scan a tag</b>, approve access, then hold the tag near the back of the phone.</p>
-      <p class="device-note">Requires an NFC-enabled Android phone, a browser with Web NFC, and an NDEF tag.</p>
+      <p class="device-note">Requires an NFC-enabled Android phone, Web NFC and an NDEF tag. Bank and metro cards often protect their contents instead of exposing NDEF records.</p>
     </div>
     <div class="chapter-code">
       <svg class="scene-motif motif-connect" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M20 28 Q21 15 34 12"/><path data-stroke="1" d="M12 30 Q14 8 38 3"/></svg>
@@ -151,7 +151,7 @@ addEventListener(
 
   <span class="kw">await</span> reader.scan();
 };</code></pre>
-      <p class="code-foot">Check for <code>NDEFReader</code> before offering Scan. Once access is granted, the reading event delivers the tag’s records.</p>
+      <p class="code-foot">Check for <code>NDEFReader</code> before offering Scan. The browser reads NDEF records; payment and transit credentials stay protected.</p>
     </div>
   </section>
 
@@ -159,7 +159,7 @@ addEventListener(
     <div class="demo-copy">
       <p class="kicker"><i class="nfc-mark" data-motion-marker aria-hidden="true"></i>03 · Connect nearby</p>
       <h2>Scan an <br><em>NFC tag.</em></h2>
-      <p class="lead">Bring an NFC tag. On a supported Android phone, tap <b>Scan a tag</b>, approve, then hold the tag near the phone.</p>
+      <p class="lead">Use an NDEF sticker for a reliable scan. Bank and metro cards may keep their contents private; the browser will show a friendly no-readable-record response.</p>
       <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#nfc">demo/#nfc</a>
       <p class="example-note">No tag? <a href="https://jaga3421.github.io/phone-superpowers/demo/?view=code#nfc">See a code example</a>.</p>
       <div class="demo-picks" role="group" aria-label="More Connect demos">
@@ -213,36 +213,36 @@ button.onclick = <span class="kw">async</span> () =&gt; {
   <section data-scene="adapt" class="slide capability-slide paint-slide" data-chapter="adapt" data-label="Adapt the experience">
     <div class="chapter-copy">
       <p class="kicker"><i class="stroke-mark" data-motion-marker aria-hidden="true"></i>05 · Adapt the experience</p>
-      <h2>Step inside<br><em>the scene.</em></h2>
-      <p class="lead">The same web app can enter an immersive headset session when the platform supports it, then fall back to a 3D preview everywhere else.</p>
+      <h2>Bring 3D<br><em>into the room.</em></h2>
+      <p class="lead">WebXR can layer moving 3D objects over a phone’s camera view. If live AR is unavailable, keep the same scene moving in a browser preview.</p>
     </div>
     <div class="chapter-code">
       <svg class="scene-motif motif-adapt" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M13 12 L48 8 L50 27 L16 31 Z"/><path data-stroke="1" d="M24 6 L59 2 L62 22 L27 26 Z"/><path data-stroke="2" d="M13 12 L24 6 M50 27 L62 22"/></svg>
-      <p class="sample-title">WebXR <span>immersive VR session</span></p>
+      <p class="sample-title">WebXR <span>augmented reality session</span></p>
       <pre><code><span class="kw">const</span> session = <span class="api-call">await navigator.xr.requestSession</span>(
-  <span class="str">"immersive-vr"</span>, { optionalFeatures: [<span class="str">"local-floor"</span>] }
+  <span class="str">"immersive-ar"</span>, { optionalFeatures: [<span class="str">"local-floor"</span>] }
 );
 <span class="kw">await</span> gl.makeXRCompatible();
 session.updateRenderState({
-  baseLayer: <span class="kw">new</span> XRWebGLLayer(session, gl)
+  baseLayer: <span class="kw">new</span> XRWebGLLayer(session, gl, { alpha: true })
 });
-<span class="kw">const</span> space = <span class="kw">await</span> session.requestReferenceSpace(<span class="str">"local-floor"</span>);</code></pre>
-      <p class="code-foot">Request immersive mode from a user gesture. Keep a usable screen-based fallback.</p>
+<span class="kw">const</span> space = <span class="kw">await</span> session.requestReferenceSpace(<span class="str">"local"</span>);</code></pre>
+      <p class="code-foot">Open camera AR from a user gesture on compatible phones. Keep a moving 3D preview everywhere else.</p>
     </div>
   </section>
 
-  <section data-scene="vr" class="slide demo-slide paint-checkpoint" data-chapter="adapt" data-label="Try immersive VR" data-demo-target="vr">
+  <section data-scene="ar-space" class="slide demo-slide paint-checkpoint" data-chapter="adapt" data-label="Try camera AR" data-demo-target="ar-space">
     <div class="demo-copy">
       <p class="kicker"><i class="stroke-mark" data-motion-marker aria-hidden="true"></i>05 · Adapt the experience</p>
-      <h2>Enter the<br><em>3D scene.</em></h2>
-      <p class="lead">Open <b>Step inside the scene</b>. Try immersive VR on a headset, or inspect the live 3D preview on your phone.</p>
-      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#vr">demo/#vr</a>
+      <h2>Watch objects<br><em>take flight.</em></h2>
+      <p class="lead">Scan to watch 3D objects fly through the scene. On a compatible phone, tap <b>View in AR</b> to layer them over the camera view. No headset needed.</p>
+      <a class="url demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/#ar-space">demo/#ar-space</a>
       <div class="demo-picks" role="group" aria-label="More Adapt demos">
         <a href="https://jaga3421.github.io/phone-superpowers/demo/#device">Device hints</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#orientation">Fullscreen</a>
-        <a href="https://jaga3421.github.io/phone-superpowers/demo/#fold">Foldable posture</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#ar">3D &amp; AR</a>
+        <a href="https://jaga3421.github.io/phone-superpowers/demo/#fold">Foldable posture</a><a href="https://jaga3421.github.io/phone-superpowers/demo/#ar">Model viewer AR</a>
       </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-vr" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M11 15 L45 10 L48 28 L15 32 Z"/><path data-stroke="1" d="M22 9 L56 4 L59 22 L26 26 Z"/><path data-stroke="2" d="M11 15 L22 9 M48 28 L59 22"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to try immersive VR</span></div>
+    <div class="qr-frame" aria-hidden="true"><svg class="scene-motif motif-ar" viewBox="0 0 80 36" aria-hidden="true" focusable="false"><path data-stroke="0" d="M11 15 L45 10 L48 28 L15 32 Z"/><path data-stroke="1" d="M22 9 L56 4 L59 22 L26 26 Z"/><path data-stroke="2" d="M11 15 L22 9 M48 28 L59 22"/></svg><div class="qr" data-qr></div><span class="qr-caption">Scan to see 3D AR</span></div>
   </section>
 
   <section data-scene="decision" class="slide decision-slide" data-label="Choose the lightest tool">
@@ -322,6 +322,6 @@ npx cap sync</code></pre>
 </footer>
 <div id="slide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <script id="deck-icons" defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-<script src="deck.js?v=motion-story-e87e458"></script>
+<script src="deck.js?v=phone-ar-4"></script>
 </body>
 </html>

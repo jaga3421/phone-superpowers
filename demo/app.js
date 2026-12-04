@@ -539,14 +539,21 @@ demo({
 demo({
   id: 'nfc', group: 'API tour',
   title: 'Read & write NFC tags', api: 'Web NFC (NDEFReader)',
-  desc: 'Tap a ₹10 NFC sticker, a metro card or a hotel key to read it. Write this page’s link onto a sticker and anyone can tap to open it.',
+  desc: 'Read an NDEF sticker or tag, then write this page’s link onto a writable sticker. Payment and transit cards often protect their data and do not expose NDEF records to a browser.',
   html: `
     <div class="row"><button class="primary scan">Scan a tag</button></div>
+    <p class="hint nfc-note">For a reliable demo, use an NDEF sticker. A bank or metro card may be detected by the phone but still hide its protected data from web pages.</p>
     <input class="nfc-text" aria-label="Text to write">
     <div class="row"><button class="write">Write to a tag</button><button class="stop">Stop</button></div>
     <ul class="log"></ul>`,
   init(card) {
-    if (!('NDEFReader' in window)) { status(card, 'This browser does not expose Web NFC here. Try a link or QR code instead.', 'warn'); return; }
+    if (!('NDEFReader' in window)) {
+      $('.scan', card).disabled = true;
+      $('.write', card).disabled = true;
+      $('.stop', card).disabled = true;
+      status(card, 'Web NFC is unavailable in this browser. Use Chrome on an NFC-enabled Android phone with an NDEF sticker.', 'warn');
+      return;
+    }
     const log = $('.log', card);
     const text = $('.nfc-text', card);
     text.value = publicDemoUrl('nfc');
@@ -565,19 +572,31 @@ demo({
         stop();
         ctrl = new AbortController();
         const reader = new NDEFReader();
-        reader.onreading = ({ serialNumber, message }) => {
+        reader.onreading = ({ message }) => {
           buzz(60);
-          if (!message.records.length) addLog(log, `Empty tag · serial ${serialNumber || 'hidden'}`);
+          if (!message.records.length) addLog(log, 'Tag found, but it contains no readable NDEF records.');
           for (const rec of message.records) {
             const value = decode(rec);
             addLog(log, value, isUrl(value) ? value : null);
           }
-          status(card, `Read tag ${serialNumber || ''}`, 'ok');
+          status(card, message.records.length ? `Read ${message.records.length} NDEF record${message.records.length === 1 ? '' : 's'}.` : 'Tag found; no readable records.', message.records.length ? 'ok' : 'warn');
         };
-        reader.onreadingerror = () => status(card, 'Couldn’t read that tag. Try holding it still.', 'warn');
+        reader.onreadingerror = () => {
+          addLog(log, 'No readable NDEF data. Payment and transit cards may keep their data protected; try an NDEF sticker.');
+          status(card, 'Tag seen, but it did not provide a readable NDEF message.', 'warn');
+        };
         await reader.scan({ signal: ctrl.signal });
         status(card, 'Hold a tag to the back of your phone.', 'ok');
-      } catch (e) { fail(card, e); }
+      } catch (e) {
+        if (e.name === 'NotAllowedError') status(card, 'NFC permission was not granted. Tap Scan and allow access to try again.', 'warn');
+        else if (e.name === 'NotSupportedError') {
+          addLog(log, 'Web NFC does not support this device or tag type. Try Chrome on NFC-enabled Android with an NDEF sticker.');
+          status(card, 'This device or tag type is not supported by Web NFC.', 'warn');
+        } else if (e.name === 'NotReadableError') {
+          addLog(log, 'This card or tag does not expose a readable NDEF message to the browser. Use an NDEF sticker for the demo.');
+          status(card, 'No readable NDEF message. Payment and transit credentials stay protected.', 'warn');
+        } else fail(card, e);
+      }
     });
 
     $('.write', card).addEventListener('click', async () => {
@@ -1136,23 +1155,29 @@ demo({
 });
 
 demo({
-  id: 'vr', group: 'Adapt the experience',
-  title: 'Step inside the scene', api: 'WebXR · navigator.xr.requestSession() · XRWebGLLayer',
-  desc: 'A real immersive VR session when the browser and headset support it. The live preview stays available on phones and laptops without a headset.',
-  html: `<div class="vr-stage"><div class="vr-object" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Immersive scene preview</p></div><div class="row"><button class="primary enter-vr"><i data-lucide="glasses"></i> Enter VR</button></div>`,
+  id: 'ar-space', group: 'Adapt the experience',
+  title: 'Watch 3D objects take flight', api: 'WebXR AR · immersive-ar · transparent XRWebGLLayer',
+  desc: 'Three bright 3D objects drift through a live phone-camera view on compatible Android devices. The animated preview works on every screen, with no headset required.',
+  html: `<div class="ar-stage" role="img" aria-label="Animated three-dimensional objects flying through a scene">
+    <div class="ar-flight ar-flight-one" aria-hidden="true"><div class="ar-cube"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="ar-flight ar-flight-two" aria-hidden="true"><div class="ar-orb"></div></div>
+    <div class="ar-flight ar-flight-three" aria-hidden="true"><div class="ar-ring"><i></i></div></div>
+    <div class="ar-horizon" aria-hidden="true"></div>
+    <p>3D flight preview <span>· no headset</span></p>
+  </div><div class="row"><button class="primary enter-ar"><i data-lucide="orbit"></i> View in AR</button></div>`,
   init(card) {
-    const button = $('.enter-vr', card);
-    const stage = $('.vr-stage', card);
+    const button = $('.enter-ar', card);
     let session;
     let gl;
     let raf;
     let program;
-    let buffer;
+    let meshes = [];
     let positionLocation;
     let matrixLocation;
-    const vertexShader = `attribute vec3 position; uniform mat4 mvp; void main(){ gl_Position=mvp*vec4(position,1.0); }`;
-    const fragmentShader = `precision mediump float; void main(){ gl_FragColor=vec4(0.30,0.82,0.91,1.0); }`;
-    const vertices = new Float32Array([
+    let colorLocation;
+    const vertexShader = `attribute vec3 position; uniform mat4 mvp; varying float light; void main(){ gl_Position=mvp*vec4(position,1.0); light=0.72+0.28*max(0.0,position.y); }`;
+    const fragmentShader = `precision mediump float; uniform vec3 tint; varying float light; void main(){ gl_FragColor=vec4(tint*light,0.94); }`;
+    const cubeVertices = new Float32Array([
       -1,-1,1, 1,-1,1, 1,1,1, -1,-1,1, 1,1,1, -1,1,1,
       1,-1,-1, -1,-1,-1, -1,1,-1, 1,-1,-1, -1,1,-1, 1,1,-1,
       -1,1,1, 1,1,1, 1,1,-1, -1,1,1, 1,1,-1, -1,1,-1,
@@ -1160,6 +1185,17 @@ demo({
       1,-1,1, 1,-1,-1, 1,1,-1, 1,-1,1, 1,1,-1, 1,1,1,
       -1,-1,-1, -1,-1,1, -1,1,1, -1,-1,-1, -1,1,1, -1,1,-1,
     ]);
+    const octaVertices = new Float32Array([
+      0,1,0, -1,0,0, 0,0,1, 0,1,0, 0,0,1, 1,0,0,
+      0,1,0, 1,0,0, 0,0,-1, 0,1,0, 0,0,-1, -1,0,0,
+      0,-1,0, 0,0,1, -1,0,0, 0,-1,0, 1,0,0, 0,0,1,
+      0,-1,0, 0,0,-1, 1,0,0, 0,-1,0, -1,0,0, 0,0,-1,
+    ]);
+    const objects = [
+      { mesh: 'cube', color: [0.43, 0.88, 0.83], x: -0.34, y: 0.12, z: -1.55, size: 0.14, speed: 0.0009, phase: 0 },
+      { mesh: 'octa', color: [0.62, 0.65, 1.0], x: 0.38, y: 0.42, z: -2.05, size: 0.19, speed: 0.0007, phase: 2.2 },
+      { mesh: 'cube', color: [0.94, 0.53, 0.82], x: 0.08, y: -0.24, z: -1.25, size: 0.095, speed: 0.0011, phase: 4.1 },
+    ];
     function compile(type, source) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source); gl.compileShader(shader);
@@ -1172,49 +1208,95 @@ demo({
         out[col * 4 + row] = a[row] * b[col * 4] + a[4 + row] * b[col * 4 + 1] + a[8 + row] * b[col * 4 + 2] + a[12 + row] * b[col * 4 + 3];
       return out;
     }
-    function modelMatrix(time) {
-      const a = time * 0.00045, c = Math.cos(a), s = Math.sin(a);
-      return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,-2.5,1]);
+    function translation(x, y, z) {
+      return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+    }
+    function modelMatrix(time, object) {
+      const t = time * object.speed + object.phase;
+      const angle = t * 1.4;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const rotation = new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]);
+      const size = object.size;
+      const scale = new Float32Array([size,0,0,0, 0,size,0,0, 0,0,size,0, 0,0,0,1]);
+      const x = object.x + Math.sin(t) * 0.22;
+      const y = object.y + Math.sin(t * 1.7) * 0.16;
+      const z = object.z + Math.cos(t * 0.8) * 0.22;
+      return multiply(translation(x, y, z), multiply(rotation, scale));
     }
     async function enter() {
-      if (!navigator.xr) throw new Error('WebXR is unavailable here. Try Chrome on a supported headset.');
-      if (!await navigator.xr.isSessionSupported('immersive-vr')) throw new Error('This browser or device does not support immersive VR. The 3D preview is still available.');
-      gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true, alpha: false });
+      if (!navigator.xr || !await navigator.xr.isSessionSupported('immersive-ar')) {
+        throw new Error('Live camera AR is not available on this device. The animated 3D preview still works; try the model-viewer demo for platform AR.');
+      }
+      gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true, alpha: true, premultipliedAlpha: false });
       if (!gl) throw new Error('WebGL is unavailable in this browser.');
       const vs = compile(gl.VERTEX_SHADER, vertexShader), fs = compile(gl.FRAGMENT_SHADER, fragmentShader);
       program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-      positionLocation = gl.getAttribLocation(program, 'position'); matrixLocation = gl.getUniformLocation(program, 'mvp');
-      buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-      session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+      positionLocation = gl.getAttribLocation(program, 'position');
+      matrixLocation = gl.getUniformLocation(program, 'mvp');
+      colorLocation = gl.getUniformLocation(program, 'tint');
+      meshes = [['cube', cubeVertices], ['octa', octaVertices]].map(([name, vertices]) => {
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+        return { name, buffer, count: vertices.length / 3 };
+      });
+      session = await navigator.xr.requestSession('immersive-ar', { optionalFeatures: ['local-floor'] });
       await gl.makeXRCompatible();
-      session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
-      const space = await session.requestReferenceSpace('local-floor').catch(() => session.requestReferenceSpace('local'));
-      status(card, 'VR session active. Remove the headset or use its exit control to return.', 'ok');
+      session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { alpha: true }) });
+      const space = await session.requestReferenceSpace('local');
+      status(card, 'Camera AR is active. Move the phone to see the objects travel through the room.', 'ok');
       const draw = (time, frame) => {
         if (!session) return;
         const pose = frame.getViewerPose(space);
         if (pose) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer);
-          gl.clearColor(0.025, 0.04, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-          gl.enable(gl.DEPTH_TEST); gl.useProgram(program); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-          gl.enableVertexAttribArray(positionLocation); gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.enable(gl.DEPTH_TEST);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.useProgram(program);
           for (const view of pose.views) {
             const viewport = session.renderState.baseLayer.getViewport(view);
             gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
-            gl.uniformMatrix4fv(matrixLocation, false, multiply(view.projectionMatrix, multiply(view.transform.inverse.matrix, modelMatrix(time))));
-            gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 3);
+            for (const object of objects) {
+              const mesh = meshes.find(item => item.name === object.mesh);
+              gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+              gl.enableVertexAttribArray(positionLocation);
+              gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+              const model = modelMatrix(time, object);
+              gl.uniformMatrix4fv(matrixLocation, false, multiply(view.projectionMatrix, multiply(view.transform.inverse.matrix, model)));
+              gl.uniform3fv(colorLocation, object.color);
+              gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+            }
           }
         }
         raf = session.requestAnimationFrame(draw);
       };
-      session.addEventListener('end', () => { session = null; cancelAnimationFrame(raf); status(card, 'VR session ended.'); });
+      session.addEventListener('end', () => {
+        session = null;
+        cancelAnimationFrame(raf);
+        button.disabled = false;
+        status(card, 'AR session ended. The 3D flight preview is still available.', '');
+      });
       raf = session.requestAnimationFrame(draw);
     }
-    button.addEventListener('click', () => enter().catch(error => status(card, error.message, 'warn')));
-    const explainFallback = () => status(card, 'Immersive VR needs a supported browser and headset. Try the 3D preview here, then scan this demo on a headset-ready phone.', 'warn');
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      enter().catch(error => {
+        button.disabled = false;
+        status(card, error.message, 'warn');
+      });
+    });
+    const explainFallback = () => {
+      button.disabled = true;
+      const label = [...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+      if (label) label.textContent = ' AR needs a compatible phone';
+      status(card, 'This browser cannot open live camera AR. Watch the flying 3D objects above, or open the model-viewer demo for Scene Viewer / Quick Look AR.', 'warn');
+    };
     if (!navigator.xr?.isSessionSupported) explainFallback();
-    else navigator.xr.isSessionSupported('immersive-vr').then(supported => { if (!supported) explainFallback(); }).catch(explainFallback);
+    else navigator.xr.isSessionSupported('immersive-ar').then(supported => { if (!supported) explainFallback(); }).catch(explainFallback);
     return () => { session?.end(); };
   },
 });
@@ -1225,21 +1307,21 @@ const demoChapters = [
   { title: 'Capture & create', ids: ['light-show', 'balloon', 'barcode'] },
   { title: 'Connect nearby', ids: ['nfc', 'bluetooth', 'contacts'] },
   { title: 'Respond naturally', ids: ['share', 'wakelock', 'otp', 'vibrate', 'speech'] },
-  { title: 'Adapt the experience', ids: ['vr', 'touch', 'device', 'orientation', 'fold', 'ar'] },
+  { title: 'Adapt the experience', ids: ['ar-space', 'touch', 'device', 'orientation', 'fold', 'ar'] },
 ];
 const iconNames = {
   wand: 'move-up-right', tilt: 'move-3d', shake: 'activity', compass: 'compass', sensors: 'gauge',
   'light-show': 'flashlight', balloon: 'audio-lines', barcode: 'scan-line', nfc: 'radio',
   bluetooth: 'bluetooth', contacts: 'contact-round', share: 'share-2', wakelock: 'sun', otp: 'message-square-code',
   vibrate: 'vibrate', speech: 'mic', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left',
-  ar: 'box', vr: 'glasses',
+  ar: 'box', 'ar-space': 'orbit',
 };
 const iconSvg = (name) => `<i class="demo-icon" data-lucide="${name}" aria-hidden="true"></i>`;
 const actionIcons = {
   wand: 'move-up-right', balloon: 'mic', tilt: 'move-3d', shake: 'activity', compass: 'compass',
   'light-show': 'flashlight', vibrate: 'vibrate', nfc: 'radio', barcode: 'scan-line', contacts: 'contact-round',
   otp: 'message-square-code', speech: 'mic', share: 'share-2', wakelock: 'sun', bluetooth: 'bluetooth',
-  sensors: 'gauge', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left', ar: 'box', vr: 'glasses',
+  sensors: 'gauge', touch: 'pointer', device: 'battery', orientation: 'rotate-cw', fold: 'panels-top-left', ar: 'box', 'ar-space': 'orbit',
 };
 function addActionIcons(card, id) {
   const add = (button, name) => {
@@ -1250,7 +1332,7 @@ function addActionIcons(card, id) {
   card.querySelectorAll('[data-pat]').forEach(button => add(button, ({ strobe: 'flashlight', rainbow: 'palette', sos: 'radio', kuthu: 'music-2' })[button.dataset.pat]));
   card.querySelectorAll('[data-team]').forEach(button => add(button, button.dataset.team === 'idli' ? 'circle' : 'circle-dot'));
   card.querySelectorAll('[data-p]').forEach(button => add(button, ({ tap: 'hand', heart: 'heart-pulse', sos: 'radio', entry: 'volume-2' })[button.dataset.p]));
-  card.querySelectorAll('.start, .load, .enter-vr').forEach(button => add(button, button.classList.contains('enter-vr') ? 'glasses' : button.classList.contains('load') ? 'box' : actionIcons[id] || 'play'));
+  card.querySelectorAll('.start, .load, .enter-ar').forEach(button => add(button, button.classList.contains('enter-ar') ? 'orbit' : button.classList.contains('load') ? 'box' : actionIcons[id] || 'play'));
   card.querySelectorAll('.stop').forEach(button => add(button, 'square'));
 }
 const byId = new Map(demos.map(item => [item.id, item]));
@@ -1266,6 +1348,12 @@ const main = $('#demos');
 const chapterNav = $('#chapter-nav');
 const publicBase = 'https://jaga3421.github.io/phone-superpowers/';
 const publicDemoUrl = id => `${publicBase}demo/${id ? `#${encodeURIComponent(id)}` : ''}`;
+function scrollToCurrentDemo() {
+  const heading = main.querySelector('.chapter-heading');
+  if (!heading) return;
+  const top = window.scrollY + heading.getBoundingClientRect().top - chapterNav.getBoundingClientRect().height - 12;
+  window.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 
 function chapterFor(id) { return demoChapters.findIndex(chapter => chapter.ids.includes(id)); }
 function escapeHtml(value) { return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
@@ -1282,7 +1370,7 @@ function renderCurrentDemo(updateUrl = false) {
   cleanupCurrent?.(); cleanupCurrent = undefined;
   main.innerHTML = `
     <div class="chapter-heading"><span class="chapter-index">${String(chapterIndex + 1).padStart(2, '0')}</span><div><p class="kicker">${chapter.title}</p><h2>${d.title}</h2></div><span class="chapter-count">${demoIndex + 1} / ${chapter.ids.length}</span></div>
-    <section class="feature-card" id="${d.id}">
+    <section class="feature-card" id="demo-feature" data-demo="${d.id}">
       <div class="feature-title">${iconSvg(iconNames[d.id] || 'sparkles')}<div><span class="feature-api"></span><p class="desc"></p></div></div>
       <div class="demo-ui">${d.html}</div>
       <p class="status" role="status" aria-live="polite"></p>
@@ -1311,7 +1399,7 @@ function showDemo(chapter, index, updateUrl = true) {
   chapterIndex = (chapter + demoChapters.length) % demoChapters.length;
   demoIndex = Math.max(0, Math.min(demoChapters[chapterIndex].ids.length - 1, index));
   renderCurrentDemo(updateUrl);
-  if (updateUrl) main.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  if (updateUrl) requestAnimationFrame(scrollToCurrentDemo);
 }
 function stepDemo(direction) {
   const nextIndex = demoIndex + direction;
@@ -1324,6 +1412,7 @@ function render() {
   const chapter = chapterFor(hash);
   if (chapter >= 0) { chapterIndex = chapter; demoIndex = demoChapters[chapter].ids.indexOf(hash); }
   renderCurrentDemo(false);
+  if (chapter >= 0) requestAnimationFrame(scrollToCurrentDemo);
 }
 
 function setupChrome() {

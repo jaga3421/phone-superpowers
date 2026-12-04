@@ -77,7 +77,9 @@ const reader = new NDEFReader();
 reader.onreading = ({ message }) => {
   for (const record of message.records) showRecord(record.recordType, record);
 };
+reader.onreadingerror = () => showMessage("No readable NDEF data. Some payment and transit cards protect their contents.");
 await reader.scan(); // Call from a user gesture on a supported device.
+// Web NFC reads NDEF records; it doesn't expose payment credentials.
 // To write: await reader.write({ records: [{ recordType: "url", data: location.href }] });`,
 
   barcode: `const stream = await navigator.mediaDevices.getUserMedia({
@@ -206,13 +208,18 @@ window.demoExampleFocus = {
   barcode: 'BarcodeDetector', contacts: 'navigator.contacts.select', otp: 'navigator.credentials.get',
   speech: 'SpeechRecognition', share: 'navigator.share', wakelock: 'navigator.wakeLock.request',
   bluetooth: 'requestDevice', sensors: 'Accelerometer', touch: 'setPointerCapture', device: 'navigator.getBattery',
-  orientation: 'requestFullscreen', fold: 'navigator.devicePosture', ar: '<model-viewer', vr: 'requestSession',
+  orientation: 'requestFullscreen', fold: 'navigator.devicePosture', ar: '<model-viewer', 'ar-space': 'immersive-ar',
 };
 
-window.demoExamples.vr = `const session = await navigator.xr.requestSession("immersive-vr", {
-  optionalFeatures: ["local-floor"]
-});
-await gl.makeXRCompatible();
-session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
-const space = await session.requestReferenceSpace("local-floor");
-session.requestAnimationFrame(renderFrame);`;
+window.demoExamples['ar-space'] = `if (!navigator.xr || !await navigator.xr.isSessionSupported("immersive-ar")) {
+  show3DPreview(); // Keep the scene usable without camera AR.
+} else {
+  const session = await navigator.xr.requestSession("immersive-ar", {
+    optionalFeatures: ["local-floor"]
+  });
+  const gl = canvas.getContext("webgl", { alpha: true, xrCompatible: true });
+  await gl.makeXRCompatible();
+  session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { alpha: true }) });
+  const space = await session.requestReferenceSpace("local");
+  session.requestAnimationFrame((time, frame) => renderFlyingObjects(time, frame, space));
+}`;
