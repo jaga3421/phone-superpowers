@@ -9,6 +9,10 @@ let currentStep = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const standardMotion = matchMedia('(prefers-reduced-motion: no-preference)');
 const soundButton = document.getElementById('sound');
+const welcomeSlide = deck.querySelector('[data-scene="welcome"]');
+const clickTestButton = document.getElementById('click-test');
+const soundTestButton = document.getElementById('sound-test');
+const welcomeStatus = document.getElementById('welcome-status');
 const previousButton = document.getElementById('prev');
 const nextButton = document.getElementById('next');
 const slideStatus = document.getElementById('slide-status');
@@ -25,6 +29,7 @@ let activeRun = null;
 let generation = 0;
 let audioContext;
 let playing;
+let welcomeTone;
 let soundEnabled = false;
 const talkTimer = document.getElementById('talk-timer');
 let timerEndsAt = 0;
@@ -116,6 +121,56 @@ function playBoundarySound() {
   playing = source;
   source.start();
 }
+
+function runClickTest() {
+  welcomeSlide.classList.add('click-tested');
+  document.body.classList.add('welcome-color-test');
+  clickTestButton.classList.add('tested');
+  welcomeStatus.textContent = 'Click test activated. The welcome slide changed to the primary color.';
+}
+
+function runSoundTest() {
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  soundTestButton.classList.remove('sound-pulse');
+  void soundTestButton.offsetWidth;
+  soundTestButton.classList.add('tested', 'sound-pulse');
+  if (!AudioContextType) {
+    welcomeStatus.textContent = 'Sound playback is unavailable in this browser.';
+    return;
+  }
+  try {
+    audioContext ??= new AudioContextType();
+    audioContext.resume().then(() => {
+      if (welcomeTone) {
+        try { welcomeTone.stop(); } catch { /* It may already have ended. */ }
+      }
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(523.25, now);
+      oscillator.frequency.exponentialRampToValueAtTime(783.99, now + 0.18);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        gain.disconnect();
+        if (welcomeTone === oscillator) welcomeTone = null;
+      };
+      welcomeTone = oscillator;
+      oscillator.start(now);
+      oscillator.stop(now + 0.35);
+      welcomeStatus.textContent = 'Sound test played.';
+    }).catch(() => { welcomeStatus.textContent = 'Sound playback is unavailable.'; });
+  } catch {
+    welcomeStatus.textContent = 'Sound playback is unavailable.';
+  }
+}
+
+clickTestButton.addEventListener('click', runClickTest);
+soundTestButton.addEventListener('click', runSoundTest);
 
 function svgNode(parent, name, attributes) {
   const node = document.createElementNS(svgNS, name);
@@ -744,6 +799,30 @@ function playEntry(run) {
   }
 }
 
+function playWelcomeCover(run) {
+  const from = slides[run.from];
+  const to = slides[run.to];
+  from.classList.add('welcome-exit');
+  const easing = 'cubic-bezier(.2,.72,.22,1)';
+  animate(run, from.querySelector('.welcome-copy'), [
+    { opacity: 1, transform: 'translateY(0)' },
+    { opacity: 0, transform: 'translateY(-12px)' }
+  ], { duration: 260, easing, fill: 'forwards' });
+  animate(run, from.querySelector('.welcome-tests'), [
+    { opacity: 1, transform: 'translateY(0)' },
+    { opacity: 0, transform: 'translateY(10px)' }
+  ], { duration: 220, easing, fill: 'forwards' });
+  leave(run, from, 760);
+  animate(run, to.querySelector('.cover-copy'), [
+    { opacity: 0, transform: 'translateY(16px)' },
+    { opacity: 1, transform: 'translateY(0)' }
+  ], { delay: 300, duration: 620, easing });
+  animate(run, to.querySelector('.cover-art'), [
+    { opacity: 0, transform: 'translateY(22px) scale(.985)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' }
+  ], { delay: 150, duration: 720, easing });
+}
+
 function appear(run, node, delay, duration) {
   animate(run, node, [{ opacity: 0 }, { opacity: 1 }], { delay, duration, fill: 'backwards' });
 }
@@ -858,7 +937,8 @@ function stagePair(run) {
 }
 function playMove(run, source, origin) {
   const to = slides[run.to];
-  if (run.kind === 'entry' && run.to === 0) playEntry(run);
+  if (run.kind === 'welcome-cover' && run.forward) playWelcomeCover(run);
+  else if (run.kind === 'entry' && slides[run.to].dataset.scene === 'cover') playEntry(run);
   else if (run.kind === 'build') playBuild(run, to);
   else if (run.pair && !run.pair.tracks.length) {
     leave(run, slides[run.from], 150);
@@ -911,12 +991,13 @@ document.addEventListener('selectionchange', () => {
 
 function maxStep(slide) {
   const steps = [...slide.querySelectorAll('[data-step]')].map(el => Number(el.dataset.step));
-  return steps.length ? Math.max(...steps) : 0;
+  return Math.max(steps.length ? Math.max(...steps) : 0, Number(slide.dataset.steps) || 0);
 }
 
 function paint(reversingBuild = false) {
   slides.forEach((slide, index) => {
     const active = index === current;
+    if (active && slide.dataset.scene === 'welcome') slide.classList.remove('welcome-exit');
     slide.classList.toggle('active', active);
     slide.inert = !active;
     slide.setAttribute('aria-hidden', String(!active));
@@ -942,6 +1023,8 @@ function paint(reversingBuild = false) {
   previousButton.setAttribute('aria-disabled', String(current === 0 && currentStep === 0));
   nextButton.setAttribute('aria-disabled', String(current === slides.length - 1 && currentStep === maxStep(slides[current])));
   document.title = `${slides[current].dataset.label} · Phone Superpowers`;
+  document.body.classList.toggle('welcome-start', slides[current] === welcomeSlide);
+  document.body.classList.toggle('welcome-color-test', slides[current] === welcomeSlide && currentStep >= 1 && welcomeSlide.classList.contains('click-tested'));
   history.replaceState(null, '', `#${current + 1}`);
 }
 
@@ -958,7 +1041,7 @@ function go(index, dir = Math.sign(index - current) || 1, step, entry = false) {
   const pair = pairsByName.get(kind);
   const allowed = motionAllowed();
   const origin = allowed && canDraw && pair ? overlay.getBoundingClientRect() : null;
-  const livePhone = origin && from === 0 ? getComputedStyle(phone) : null;
+  const livePhone = origin && slides[from].dataset.scene === 'cover' ? getComputedStyle(phone) : null;
   const coverPose = livePhone ? { transform: livePhone.transform } : null;
   if (livePhone && Number(livePhone.opacity) < 1) coverPose.opacity = livePhone.opacity;
   const previousStep = currentStep;
@@ -981,6 +1064,20 @@ function go(index, dir = Math.sign(index - current) || 1, step, entry = false) {
   }
   if (allowed && kind === 'build') nextSlide.classList.add('build-change');
   paint(reversingBuild);
+  if (from === to && nextSlide.dataset.scene === 'welcome') {
+    if (nextStep > previousStep) {
+      if (nextStep === 1) clickTestButton.click();
+      if (nextStep === 2) soundTestButton.click();
+    } else if (nextStep < previousStep) {
+      if (nextStep < 2) soundTestButton.classList.remove('tested', 'sound-pulse');
+      if (nextStep < 1) {
+        welcomeSlide.classList.remove('click-tested');
+        document.body.classList.remove('welcome-color-test');
+        clickTestButton.classList.remove('tested');
+      }
+      welcomeStatus.textContent = 'Welcome tests reset.';
+    }
+  }
   if (!allowed) return;
   const run = {
     generation, kind, pair, from, to, fromStep: previousStep, toStep: nextStep, forward, coverPose, animations: [], leased: [], routes: [], frame: 0,
@@ -1003,6 +1100,7 @@ function previous() {
 const editable = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])';
 
 window.addEventListener('keydown', event => {
+  if (event.repeat) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.target.closest?.(editable)) return;
   switch (event.key) {

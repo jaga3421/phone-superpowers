@@ -1,14 +1,16 @@
 # Phone Superpowers motion design
 
-A contour drawn on the cover phone becomes a chapter rule. The five rules fold into the frame of the first code example. From there, the audience follows the edge of each example into its live demo. After WebXR, that same line explains the decision tree and the packaging diagram, then comes to rest beside the gallery QR.
+A short welcome sequence tests a click with a primary-color bloom, plays a soft chime, and then opens the original cover. A contour drawn on the cover phone becomes a chapter rule. The five rules fold into the frame of the first code example. From there, the audience follows each capability into its live demo. After WebXR, the deck explains the decision tree and packaging, then rests on a Q&A card with the speaker-profile QR.
 
 ## Visual review
 
-The current 36-slide deck at 1280 × 720 follows a repeating story beat: explain one capability with a short highlighted code example, then invite the audience into the matching phone demo. Its five chapters are Sense & motion, Capture & create, Connect nearby, Respond naturally, and Hardware & depth. The final hardware sequence moves from device hints and touch to a 3D model viewer, then ends with the flying 3D objects / WebXR AR demo. Each QR checkpoint links directly to the corresponding demo.
+The current 37-slide deck at 1280 × 720 follows a repeating story beat: explain one capability with a short highlighted code example, then invite the audience into the matching phone demo. Its five chapters are Sense & motion, Capture & create, Connect nearby, Respond naturally, and Hardware & depth. The final hardware sequence moves from device hints and touch to a 3D model viewer, then ends with the flying 3D objects / WebXR AR demo. Demo checkpoints link directly to the corresponding demo; the final Q&A slide uses the speaker-profile QR.
 
 The current implementation already has five keyed screen paths, measurable agenda rules, a shared SVG overlay, a small reusable spark pool and cancellable navigation. Its cover settles after a single highlight. Its agenda-to-Sense transition gathers one rule to the kicker. Checkpoints crossfade, interchapter markers can occupy the same coordinates, and the ending dissolves. Extend the existing renderer so each handoff follows the object people were just looking at.
 
 ## Choreography
+
+The numbered boundary and idle tables below preserve the original compact-deck motion sketch. The current 37-slide deck adds a three-step welcome before the cover and ends on the speaker-profile QR.
 
 All times below are milliseconds from the accepted navigation input. Use smoothstep `t²(3 − 2t)` for sampled geometry, `cubic-bezier(.2,.7,.3,1)` for settles, linear opacity for dissolves and discrete steps for the code wipe. Use original chapter colors through the first code-frame assembly. Later transitions carry the destination chapter color into its motif, then settle to the existing border color. Keep the background and HUD stationary throughout.
 

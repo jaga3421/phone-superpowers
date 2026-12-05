@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b18">
   <title>Phone Superpowers</title>
   <meta name="description" content="A visual tour of mobile experiences built with browser APIs.">
-  <link rel="stylesheet" href="deck.css?v=keyboard-navigation-1">
+  <link rel="stylesheet" href="deck.css?v=welcome-qa-6">
 </head>
 <body>
 <div class="stage-backdrop" aria-hidden="true"></div>
@@ -15,6 +15,24 @@
   <span class="hud-time" id="talk-timer" role="timer" aria-label="Talk countdown">30:00</span>
 </header>
 <div class="viewport"><main class="deck" id="deck">
+
+  <section data-scene="welcome" class="slide welcome-slide" data-label="Welcome" data-steps="2">
+    <div class="welcome-copy">
+      <p class="kicker">Chennai Web Engineering</p>
+      <div class="welcome-mark" aria-hidden="true"><i data-lucide="smartphone"></i></div>
+      <h1>Welcome.</h1>
+      <p class="welcome-sub">Phone Superpowers · Jagadeesh Jayachandran</p>
+    </div>
+    <div class="welcome-tests" aria-label="Try the presentation controls">
+      <button id="click-test" class="welcome-test" type="button" aria-label="Click test">
+        <span class="welcome-icon"><i data-lucide="mouse-pointer-click" aria-hidden="true"></i></span>
+      </button>
+      <button id="sound-test" class="welcome-test" type="button" aria-label="Sound test">
+        <span class="welcome-icon"><i data-lucide="volume-2" aria-hidden="true"></i></span>
+      </button>
+    </div>
+    <p id="welcome-status" class="sr-only" aria-live="polite"></p>
+  </section>
 
   <section data-scene="cover" class="slide cover" data-label="Title">
     <div class="cover-copy">
@@ -97,17 +115,21 @@ npx cap sync</code></pre>
     <p class="ship-note" data-step="2">Build the web app, sync it into the native projects, then open them in Xcode or Android Studio.</p>
   </section>
 
-  <section data-scene="close" class="slide close-slide" data-label="Questions and full demo gallery">
+  <section data-scene="close" class="slide close-slide" data-label="Q&A and Thanks">
     <div class="close-copy">
-      <p class="kicker">Thank you · Questions?</p>
-      <h2>Start with the web.<br><em>Go native for a reason.</em></h2>
-      <dl class="close-links">
-        <dt>All 15 demos</dt><dd><a class="demo-url" href="https://jaga3421.github.io/phone-superpowers/demo/">demo/</a></dd>
-        <dt>Talk deck</dt><dd><a href="https://jaga3421.github.io/phone-superpowers/">jaga3421.github.io/<wbr>phone-superpowers</a></dd>
-      </dl>
-      <p class="close-byline">Jagadeesh Jayachandran <span>· Lead Developer, Turing</span></p>
+      <p class="kicker">Over to you</p>
+      <h2><em>Q&amp;A</em><br>&amp; Thanks</h2>
+      <p class="close-invitation">ASK · ME · ANYTHING</p>
+      <div class="close-byline">
+        <small>Speaker</small>
+        <b>Jagadeesh Jayachandran</b>
+        <span>Front End Developer · Turing.com</span>
+      </div>
     </div>
-    <div class="qr-frame" aria-hidden="true"><div class="qr" data-qr></div><span class="qr-caption">Scan to explore all 15 demos</span></div>
+    <div class="qr-frame close-qr qr-ready">
+      <img class="speaker-qr" src="assets/speaker-profile-qr.png" alt="QR code linking to Jagadeesh Jayachandran’s speaker profile">
+      <span class="qr-caption">SCAN · TO · CONNECT</span>
+    </div>
   </section>
 
 </main>
@@ -132,7 +154,7 @@ npx cap sync</code></pre>
 </footer>
 <div id="slide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <script id="deck-icons" defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-<script src="deck-slides.js?v=keyboard-navigation-1"></script>
-<script src="deck.js?v=keyboard-navigation-1"></script>
+<script src="deck-slides.js?v=welcome-qa-6"></script>
+<script src="deck.js?v=welcome-qa-6"></script>
 </body>
 </html>
