@@ -328,6 +328,13 @@ body.welcome-color-test .controls #sound[aria-pressed="true"] { color: #08121b; 
 /* Split / QR */
 .split-slide { flex-direction: row; align-items: center; justify-content: space-between; gap: 80px; }
 .slide-copy { position: relative; z-index: 2; max-width: 820px; }
+.game-qr-slide { gap: 8vw; padding-inline: 128px; }
+.game-qr-copy { position: relative; z-index: 2; max-width: 850px; }
+.game-qr-copy h2 { font-size: 86px; }
+.game-qr-copy .lead { max-width: 760px; }
+.game-qr-frame { width: 430px; padding-top: 8px; }
+.game-qr-frame .qr { width: 82%; margin: 8%; }
+.game-qr-frame .qr-caption { padding-bottom: 15px; }
 .qr-frame { display: flex; flex-direction: column; align-items: center; position: relative; z-index: 2; width: 400px; flex: none; padding: 0; border-radius: 22px; background: #fff; box-shadow: 0 0 70px rgb(114 229 244 / 15%), 0 30px 100px #0009; }
 .qr-frame:not(.qr-ready) { visibility: hidden; }
 /* A 21-module symbol is the smallest possible QR. 14 / 72 × 21 > 4 quiet modules. */
@@ -337,6 +344,14 @@ body.welcome-color-test .controls #sound[aria-pressed="true"] { color: #08121b; 
 .demo-support { max-width: 680px; margin: 22px 0 0; color: var(--muted); font-size: 16px; }
 .spotlight { position: absolute; z-index: 0; width: 570px; height: 570px; left: 50%; top: 54%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgb(114 229 244 / 18%), transparent 70%); animation: spot 3s ease-in-out infinite alternate; }.spotlight::after { content: ""; position: absolute; inset: 16%; border: 1px solid rgb(114 229 244 / 18%); border-radius: inherit; animation: pulse-ring 3s ease-out infinite; }
 @keyframes spot { to { opacity: .55; transform: translate(-50%, -50%) scale(1.12); } }@keyframes pulse-ring { to { transform: scale(1.28); opacity: 0; } }
+
+@media (orientation: portrait), (max-width: 900px), (max-height: 520px) {
+  .game-qr-slide { flex-direction: row; gap: 28px; padding-inline: 7vw; }
+  .game-qr-copy h2 { font-size: clamp(44px, 7vw, 66px); }
+  .game-qr-copy .lead { margin-top: 16px; font-size: 22px; }
+  .game-qr-frame { width: min(34vw, 350px); border-radius: 16px; }
+  .game-qr-frame .qr-caption { font-size: 10px; }
+}
 
 /* Audience demo checkpoints */
 :is(.wand-checkpoint, .light-checkpoint, .nfc-checkpoint, .share-checkpoint, .paint-checkpoint) { display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 90px; padding-inline: 122px; }

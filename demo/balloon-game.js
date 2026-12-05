@@ -22,7 +22,7 @@
   const confettiCanvas = document.querySelector('#confetti');
   const TOTAL_ROUNDS = 20;
   const TOTAL_TARGETS = 20;
-  const TARGET_HITS = 10;
+  const TARGET_HITS = 15;
   const COLORS = [
     [0.12, 0.78, 0.92], [0.65, 0.40, 0.98], [0.96, 0.31, 0.65], [1.0, 0.69, 0.24],
     [0.24, 0.91, 0.67], [0.30, 0.58, 1.0], [0.98, 0.43, 0.40], [0.78, 0.88, 0.29]
@@ -43,6 +43,7 @@
   let active = false;
   let starting = false;
   let latestRay = null;
+  let activeBullet = null;
   let audioContext = null;
   let confettiFrame = 0;
   let torchStream = null;
@@ -210,18 +211,18 @@
     return out;
   }
 
-  function balloonMatrix(target, now) {
+  function balloonMatrix(target, now, scaleFactor = 1) {
     const yaw = Math.sin(now * 0.0007 + target.id * 1.8) * 0.12;
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
-    const sx = target.size * 0.78;
-    const sy = target.size * 1.05;
-    const sz = target.size * 0.72;
+    const sx = target.size * 0.78 * scaleFactor;
+    const sy = target.size * 1.05 * scaleFactor;
+    const sz = target.size * 0.72 * scaleFactor;
     const m = identity();
     m[0] = c * sx; m[2] = -s * sx;
     m[5] = sy;
     m[8] = s * sz; m[10] = c * sz;
-    m[12] = target.x; m[13] = target.y; m[14] = target.z;
+    m[12] = target.x; m[13] = target.y + Math.sin(now * 0.004 + target.id * 1.7) * 0.085; m[14] = target.z;
     return m;
   }
 
@@ -234,20 +235,21 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sphereIndexBuffer);
   }
 
-  function drawBalloon(viewMatrix, projection, target, now) {
-    const model = balloonMatrix(target, now);
+  function drawBalloon(viewMatrix, projection, target, now, scaleFactor = 1, alpha = 1, includeString = true) {
+    const model = balloonMatrix(target, now, scaleFactor);
     gl.uniformMatrix4fv(locations.modelView, false, multiply(viewMatrix, model));
     gl.uniformMatrix4fv(locations.projection, false, projection);
     gl.uniform3fv(locations.color, target.color);
-    gl.uniform1f(locations.alpha, 1);
+    gl.uniform1f(locations.alpha, alpha);
     bindSphere();
     gl.drawElements(gl.TRIANGLES, sphereIndexCount, gl.UNSIGNED_SHORT, 0);
+    if (!includeString) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, stringBuffer);
     gl.vertexAttribPointer(locations.position, 3, gl.FLOAT, false, 0, 0);
     gl.disableVertexAttribArray(locations.normal);
     gl.vertexAttrib3f(locations.normal, 0, 0, 1);
     gl.uniform3f(locations.color, 0.82, 0.88, 0.96);
-    gl.uniform1f(locations.alpha, 0.76);
+    gl.uniform1f(locations.alpha, 0.76 * alpha);
     gl.drawArrays(gl.LINES, 0, 2);
     gl.enableVertexAttribArray(locations.normal);
   }
@@ -272,7 +274,27 @@
         const length = Math.hypot(dx, dy, dz) || 1;
         latestRay = { origin: [viewerMatrix[12], viewerMatrix[13], viewerMatrix[14]], direction: [dx / length, dy / length, dz / length] };
       }
-      for (const target of targets) if (!target.popped) drawBalloon(viewMatrix, view.projectionMatrix, target, now);
+      for (const target of targets) {
+        if (target.popped) continue;
+        if (target.burstAt) {
+          const progress = Math.min(1, (now - target.burstAt) / 280);
+          if (progress >= 1) target.popped = true;
+          else drawBalloon(viewMatrix, view.projectionMatrix, target, now, 1 + progress * 1.4, 1 - progress, true);
+        } else drawBalloon(viewMatrix, view.projectionMatrix, target, now);
+      }
+      if (activeBullet) {
+        const progress = Math.min(1, (now - activeBullet.start) / 190);
+        if (progress >= 1) activeBullet = null;
+        else {
+          const d = activeBullet.distance * progress;
+          drawBalloon(viewMatrix, view.projectionMatrix, {
+            id: 100, x: activeBullet.origin[0] + activeBullet.direction[0] * d,
+            y: activeBullet.origin[1] + activeBullet.direction[1] * d,
+            z: activeBullet.origin[2] + activeBullet.direction[2] * d,
+            size: 0.055, color: [0.84, 1, 1]
+          }, now, 0.5, 1, false);
+        }
+      }
     }
   }
 
@@ -333,9 +355,9 @@
       const dx = vx - ray.direction[0] * distance;
       const dy = vy - ray.direction[1] * distance;
       const dz = vz - ray.direction[2] * distance;
-      const radius = target.size * 1.55;
+      const radius = target.size * 0.98;
       if (dx * dx + dy * dy + dz * dz <= radius * radius && distance < nearestDistance) {
-        nearest = target;
+        nearest = { target, distance };
         nearestDistance = distance;
       }
     }
@@ -347,8 +369,12 @@
     rounds = Math.max(0, rounds - 1);
     renderAmmo();
     const hit = rayHitTarget(latestRay);
+    activeBullet = latestRay ? {
+      origin: [...latestRay.origin], direction: [...latestRay.direction],
+      distance: hit?.distance ?? 5.5, start: performance.now()
+    } : null;
     if (hit) {
-      hit.popped = true;
+      hit.target.burstAt = performance.now();
       score += 1;
       scoreNode.textContent = String(score).padStart(2, '0');
       liveStatus.textContent = `Balloon burst. ${score} of ${TARGET_HITS} hits. ${rounds} rounds remain.`;
@@ -441,23 +467,23 @@
     const elapsed = performance.now() - startedAt;
     timerNode.textContent = formatTime(elapsed);
     finalTimeNode.textContent = formatTime(elapsed);
-    result.hidden = false;
     if (won) {
-      resultKicker.textContent = '10 TARGETS · COMPLETE';
+      resultKicker.textContent = '15 TARGETS · COMPLETE';
       resultTitle.textContent = 'Orbit cleared.';
-      resultCopy.textContent = 'Your time from the start button to the tenth balloon burst.';
-      liveStatus.textContent = `Success. Ten balloons in ${formatTime(elapsed)}.`;
+      resultCopy.textContent = 'Your time from the start button to the fifteenth balloon burst.';
+      liveStatus.textContent = `Success. Fifteen balloons in ${formatTime(elapsed)}.`;
       vibrate([50, 25, 90, 25, 180]);
-      launchConfetti();
-      game.classList.add('disco');
-      window.setTimeout(() => game.classList.remove('disco'), 4500);
-      const finishedSession = xrSession;
-      if (finishedSession) {
-        finishedSession.end().then(startDiscoTorch).catch(() => {});
-      } else {
-        startDiscoTorch();
-      }
+      window.setTimeout(() => {
+        result.hidden = false;
+        launchConfetti();
+        game.classList.add('disco');
+        window.setTimeout(() => game.classList.remove('disco'), 4500);
+        const finishedSession = xrSession;
+        if (finishedSession) finishedSession.end().then(startDiscoTorch).catch(() => {});
+        else startDiscoTorch();
+      }, 300);
     } else {
+      result.hidden = false;
       resultKicker.textContent = 'ROUNDS COMPLETE';
       resultTitle.textContent = 'Out of rounds.';
       resultCopy.textContent = `You burst ${score} of ${TARGET_HITS}. Turn and try a new run.`;

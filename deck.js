@@ -1122,11 +1122,17 @@ window.addEventListener('hashchange', () => {
 });
 
 function urlForDemo(slide) {
+  if (slide.dataset.gameUrl) return new URL(slide.dataset.gameUrl).href;
   const url = new URL('demo/', 'https://jaga3421.github.io/phone-superpowers/');
   if (slide.dataset.demoTarget) url.hash = slide.dataset.demoTarget;
   return url.href;
 }
 document.querySelectorAll('.demo-url').forEach(el => {
+  const url = urlForDemo(el.closest('.slide'));
+  el.href = url;
+  el.textContent = url.replace(/^https?:\/\//, '');
+});
+document.querySelectorAll('.game-url').forEach(el => {
   const url = urlForDemo(el.closest('.slide'));
   el.href = url;
   el.textContent = url.replace(/^https?:\/\//, '');
@@ -1141,7 +1147,7 @@ const qrLibrary = document.createElement('script');
 qrLibrary.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
 qrLibrary.async = true;
 qrLibrary.onload = () => {
-  document.querySelectorAll('[data-qr]').forEach(el => {
+  document.querySelectorAll('[data-qr], [data-game-qr]').forEach(el => {
     try {
       new QRCode(el, { text: urlForDemo(el.closest('.slide')), width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
       el.closest('.qr-frame').classList.add('qr-ready');

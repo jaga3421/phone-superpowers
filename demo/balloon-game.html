@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070912">
   <meta name="description" content="A tracked WebXR augmented reality balloon game.">
   <title>Balloon Orbit · Phone Superpowers</title>
-  <link rel="stylesheet" href="balloon-game.css?v=xr-world-2">
+  <link rel="stylesheet" href="balloon-game.css?v=xr-world-3">
 </head>
 <body>
   <main id="game" class="game-shell">
@@ -14,7 +14,7 @@
     <div id="xr-overlay" class="xr-overlay">
       <header class="game-hud">
         <button id="close-game" class="icon-button" aria-label="Close game" title="Close game"><i data-lucide="x" aria-hidden="true"></i></button>
-        <div class="hud-stat"><span class="hud-label">BURSTS</span><strong><span id="score">00</span><small> / 10</small></strong></div>
+        <div class="hud-stat"><span class="hud-label">SCORE</span><strong><span id="score">00</span><small> / 15</small></strong></div>
         <div class="hud-stat time-stat"><span class="hud-label">TIME</span><strong id="timer">00:00.0</strong></div>
         <div class="hud-ammo"><span class="hud-label">ROUNDS</span><div id="ammo" class="ammo-dots" aria-label="20 rounds remaining"></div></div>
       </header>
@@ -50,6 +50,6 @@
     </div>
   </main>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="balloon-game.js?v=xr-world-2"></script>
+  <script src="balloon-game.js?v=xr-world-3"></script>
 </body>
 </html>
