@@ -6,6 +6,7 @@ By Jagadeesh Jayachandran, Lead Developer at Turing, for Chennai Web Engineering
 
 - **Slides:** https://jaga3421.github.io/phone-superpowers/ (welcome begins with click and sound tests; Left Arrow: previous; Right Arrow or Space: next; `F`: fullscreen)
 - **Demos:** https://jaga3421.github.io/phone-superpowers/demo/
+- **Balloon Orbit AR game:** https://jaga3421.github.io/phone-superpowers/demo/balloon-game.html (full-screen camera AR; camera access begins when the player taps Start)
 
 Open the demos on your phone and move through one focused experience at a time. Each code spotlight highlights the API call behind that demo. API availability depends on the browser, device, secure context and permissions, so feature-detect and try the actual target devices.
 

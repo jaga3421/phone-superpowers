@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#070912">
+  <meta name="description" content="A camera-based augmented reality balloon game built with web APIs.">
+  <title>Balloon Orbit · Phone Superpowers</title>
+  <link rel="stylesheet" href="balloon-game.css?v=balloon-3">
+</head>
+<body>
+  <main id="game" class="game-shell">
+    <header class="game-hud">
+      <button id="close-game" class="icon-button close-button" aria-label="Close game" title="Close game">
+        <i data-lucide="x" aria-hidden="true"></i>
+      </button>
+      <div class="hud-stat score-stat"><span class="hud-label">BURSTS</span><strong><span id="score">00</span><small> / 10</small></strong></div>
+      <div class="hud-stat time-stat"><span class="hud-label">TIME</span><strong id="timer">00:00.0</strong></div>
+      <div class="hud-ammo"><span class="hud-label">ROUNDS</span><div id="ammo" class="ammo-dots" aria-label="20 rounds remaining"></div></div>
+    </header>
+
+    <section id="arena" class="arena" aria-label="Balloon shooting arena">
+      <video id="world-feed" class="world-feed" autoplay muted playsinline aria-hidden="true"></video>
+      <div class="camera-vignette" aria-hidden="true"></div>
+      <div class="aim-reticle" aria-hidden="true"><span></span></div>
+      <div id="shot-flash" class="shot-flash" aria-hidden="true"></div>
+      <button class="balloon-hitbox balloon-one" data-balloon="0" aria-label="Shoot balloon one"><span class="balloon-shape"><i></i></span><span class="balloon-string"></span></button>
+      <button class="balloon-hitbox balloon-two" data-balloon="1" aria-label="Shoot balloon two"><span class="balloon-shape"><i></i></span><span class="balloon-string"></span></button>
+      <button class="balloon-hitbox balloon-three" data-balloon="2" aria-label="Shoot balloon three"><span class="balloon-shape"><i></i></span><span class="balloon-string"></span></button>
+      <div id="miss-flash" class="miss-flash" aria-hidden="true"></div>
+      <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+    </section>
+
+    <div class="game-hint" aria-hidden="true"><i data-lucide="crosshair"></i><span>POINT · TAP TO FIRE</span></div>
+    <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <section id="intro" class="game-overlay" aria-labelledby="intro-title">
+      <div class="overlay-card">
+        <p class="eyebrow">SPATIAL ARCADE · 01</p>
+        <h1 id="intro-title">Balloon<br><em>Orbit</em></h1>
+        <p class="overlay-copy">Three balloons float above the people in your camera view. Point and tap to burst ten before your twenty rounds run out.</p>
+        <div class="game-facts"><span><b>03</b> targets</span><span><b>20</b> rounds</span><span><b>10</b> hits to win</span></div>
+        <button id="start-game" class="primary-button"><span>Start game</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+        <p id="camera-error" class="camera-error" role="alert" hidden>Camera access is needed to play in your space. Check browser permissions and try again.</p>
+        <p class="permission-note">Camera starts when you tap Start. Haptics and the flashlight effect depend on your device.</p>
+        <button id="intro-close" class="text-button intro-close">Close game</button>
+      </div>
+    </section>
+
+    <section id="result" class="game-overlay result-overlay" aria-labelledby="result-title" hidden>
+      <div class="overlay-card result-card">
+        <p id="result-kicker" class="eyebrow">ROUND COMPLETE</p>
+        <h2 id="result-title">Orbit cleared.</h2>
+        <p id="result-copy" class="overlay-copy">Your time from start to the tenth hit.</p>
+        <div class="result-time"><span>TIME TO TEN</span><strong id="final-time">00:00.0</strong></div>
+        <button id="play-again" class="primary-button"><span>Play again</span><i data-lucide="rotate-cw" aria-hidden="true"></i></button>
+        <button id="close-result" class="text-button">Close game</button>
+      </div>
+    </section>
+  </main>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="balloon-game.js?v=balloon-2"></script>
+</body>
+</html>
