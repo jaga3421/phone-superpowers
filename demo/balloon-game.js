@@ -212,7 +212,8 @@
   }
 
   function balloonMatrix(target, now, scaleFactor = 1) {
-    const yaw = Math.sin(now * 0.0007 + target.id * 1.8) * 0.12;
+    const phase = target.id * 1.8;
+    const yaw = Math.sin(now * 0.0011 + phase) * 0.18;
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     const sx = target.size * 0.78 * scaleFactor;
@@ -222,8 +223,19 @@
     m[0] = c * sx; m[2] = -s * sx;
     m[5] = sy;
     m[8] = s * sz; m[10] = c * sz;
-    m[12] = target.x; m[13] = target.y + Math.sin(now * 0.004 + target.id * 1.7) * 0.085; m[14] = target.z;
+    m[12] = target.x + Math.sin(now * 0.0018 + phase) * 0.11;
+    m[13] = target.y + Math.sin(now * 0.006 + phase) * 0.14;
+    m[14] = target.z + Math.cos(now * 0.0016 + phase) * 0.10;
     return m;
+  }
+
+  function balloonPosition(target, now) {
+    const phase = target.id * 1.8;
+    return {
+      x: target.x + Math.sin(now * 0.0018 + phase) * 0.11,
+      y: target.y + Math.sin(now * 0.006 + phase) * 0.14,
+      z: target.z + Math.cos(now * 0.0016 + phase) * 0.10
+    };
   }
 
   function bindSphere() {
@@ -287,12 +299,16 @@
         if (progress >= 1) activeBullet = null;
         else {
           const d = activeBullet.distance * progress;
-          drawBalloon(viewMatrix, view.projectionMatrix, {
-            id: 100, x: activeBullet.origin[0] + activeBullet.direction[0] * d,
-            y: activeBullet.origin[1] + activeBullet.direction[1] * d,
-            z: activeBullet.origin[2] + activeBullet.direction[2] * d,
-            size: 0.055, color: [0.84, 1, 1]
-          }, now, 0.5, 1, false);
+          const colors = [[1, 0.22, 0.035], [1, 0.53, 0.08], [1, 0.92, 0.42]];
+          for (let i = 0; i < 3; i += 1) {
+            const trailD = Math.max(0, d - i * 0.055);
+            drawBalloon(viewMatrix, view.projectionMatrix, {
+              id: 100 + i, x: activeBullet.origin[0] + activeBullet.direction[0] * trailD,
+              y: activeBullet.origin[1] + activeBullet.direction[1] * trailD,
+              z: activeBullet.origin[2] + activeBullet.direction[2] * trailD,
+              size: 0.026 - i * 0.004, color: colors[i]
+            }, now, 0.62, 1 - i * 0.18, false);
+          }
         }
       }
     }
@@ -347,15 +363,16 @@
     let nearestDistance = Infinity;
     for (const target of targets) {
       if (target.popped) continue;
-      const vx = target.x - ray.origin[0];
-      const vy = target.y - ray.origin[1];
-      const vz = target.z - ray.origin[2];
+      const position = balloonPosition(target, performance.now());
+      const vx = position.x - ray.origin[0];
+      const vy = position.y - ray.origin[1];
+      const vz = position.z - ray.origin[2];
       const distance = vx * ray.direction[0] + vy * ray.direction[1] + vz * ray.direction[2];
       if (distance <= 0) continue;
       const dx = vx - ray.direction[0] * distance;
       const dy = vy - ray.direction[1] * distance;
       const dz = vz - ray.direction[2] * distance;
-      const radius = target.size * 0.98;
+      const radius = target.size * 0.76;
       if (dx * dx + dy * dy + dz * dz <= radius * radius && distance < nearestDistance) {
         nearest = { target, distance };
         nearestDistance = distance;
@@ -376,6 +393,7 @@
     if (hit) {
       hit.target.burstAt = performance.now();
       score += 1;
+      burstConfetti();
       scoreNode.textContent = String(score).padStart(2, '0');
       liveStatus.textContent = `Balloon burst. ${score} of ${TARGET_HITS} hits. ${rounds} rounds remain.`;
       popSound();
@@ -524,6 +542,38 @@
       track.stop();
     }
     torchStream = null;
+  }
+
+  function burstConfetti() {
+    const ctx = confettiCanvas.getContext('2d');
+    if (!ctx) return;
+    const rect = overlay.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    confettiCanvas.width = rect.width * dpr;
+    confettiCanvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#75e5ed', '#f278c3', '#a793ff', '#ffe08a'];
+    const pieces = Array.from({ length: 18 }, () => ({
+      x: rect.width / 2, y: rect.height / 2,
+      vx: -3.2 + Math.random() * 6.4, vy: -3.8 + Math.random() * 6.2,
+      size: 2 + Math.random() * 3, color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    const start = performance.now();
+    const draw = (now) => {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      for (const p of pieces) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.08;
+        ctx.globalAlpha = Math.max(0, 1 - elapsed / 620);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size * 1.5);
+      }
+      ctx.globalAlpha = 1;
+      if (elapsed < 640) confettiFrame = requestAnimationFrame(draw);
+      else ctx.clearRect(0, 0, rect.width, rect.height);
+    };
+    cancelAnimationFrame(confettiFrame);
+    confettiFrame = requestAnimationFrame(draw);
   }
 
   function launchConfetti() {

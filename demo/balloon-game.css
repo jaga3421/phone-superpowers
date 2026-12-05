@@ -30,11 +30,11 @@ button { font: inherit; color: inherit; }
 .ammo-dots { display: grid; grid-template-columns: repeat(10, 6px); grid-auto-rows: 5px; gap: 3px; margin-top: 2px; }
 .ammo-dot { width: 6px; height: 5px; border-radius: 3px; background: var(--cyan); box-shadow: 0 0 8px rgb(117 229 237 / 55%); transition: opacity .2s ease, transform .2s ease; }
 .ammo-dot.spent { transform: scale(.7); opacity: .17; box-shadow: none; }
-.aim-reticle { position: absolute; z-index: 2; left: 50%; top: 50%; width: 42px; height: 42px; border: 1px solid rgb(228 248 255 / 82%); border-radius: 50%; transform: translate(-50%, -50%); opacity: .86; pointer-events: none; box-shadow: 0 0 18px rgb(117 229 237 / 34%), inset 0 0 12px rgb(117 229 237 / 13%); }
+.aim-reticle { position: absolute; z-index: 2; left: 50%; top: 50%; width: 25px; height: 25px; border: 1px solid rgb(228 248 255 / 82%); border-radius: 50%; transform: translate(-50%, -50%); opacity: .86; pointer-events: none; box-shadow: 0 0 14px rgb(117 229 237 / 34%), inset 0 0 8px rgb(117 229 237 / 13%); }
 .aim-reticle::before, .aim-reticle::after { content: ""; position: absolute; background: rgb(228 248 255 / 86%); }
-.aim-reticle::before { left: 50%; top: -7px; width: 1px; height: 56px; }
-.aim-reticle::after { top: 50%; left: -7px; width: 56px; height: 1px; }
-.aim-reticle i { position: absolute; inset: 16px; border: 1px solid var(--cyan); border-radius: 50%; }
+.aim-reticle::before { left: 50%; top: -5px; width: 1px; height: 34px; }
+.aim-reticle::after { top: 50%; left: -5px; width: 34px; height: 1px; }
+.aim-reticle i { position: absolute; inset: 8px; border: 1px solid var(--cyan); border-radius: 50%; }
 .game-hint { position: absolute; z-index: 2; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; padding: 10px 14px; border: 1px solid rgb(217 232 255 / 15%); border-radius: 28px; color: #f0f5fb; background: rgb(6 9 16 / 65%); box-shadow: 0 8px 28px rgb(0 0 0 / 15%); backdrop-filter: blur(15px); font-size: 9px; font-weight: 750; letter-spacing: .16em; transform: translateX(-50%); white-space: nowrap; pointer-events: none; }
 .game-hint svg { width: 15px; height: 15px; stroke: var(--cyan); stroke-width: 1.5; }
 .game-overlay { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); background: rgb(4 7 14 / 69%); backdrop-filter: blur(13px); }
